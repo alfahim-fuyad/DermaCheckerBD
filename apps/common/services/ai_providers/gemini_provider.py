@@ -214,6 +214,77 @@ class GeminiProvider(BaseAIProvider):
             raw={"provider": cls.name},
         )
 
+    # ------------------------------------------------------------------ #
+    # Streaming chat
+    # ------------------------------------------------------------------ #
+    @classmethod
+    def stream_chat(
+        cls,
+        *,
+        system_prompt: str,
+        history: List[ChatMessage],
+        user_message: str,
+        temperature: float = 0.4,
+        max_output_tokens: int = 800,
+        language: str = "en",
+    ):
+        """Yield text deltas from Gemini's streaming generate_content API.
+
+        Same prompt/history construction as :meth:`chat`, but uses
+        ``client.models.generate_content_stream`` so the caller receives
+        partial text as soon as Gemini emits it.
+
+        Yields:
+            str — a non-empty text fragment. The caller concatenates them.
+
+        Raises:
+            ProviderError subclass — on any provider failure. The first
+            chunk may take a moment to arrive (TTFT); the caller should
+            apply its own inactivity timeout around iteration.
+        """
+        client = cls._ensure_client()
+        if client is None:
+            raise ProviderUnavailableError("Gemini API key not configured")
+
+        from google.genai import types  # type: ignore
+
+        contents: List[Dict[str, Any]] = []
+        for m in history:
+            role = "user" if m.role == "user" else "model"
+            contents.append({"role": role, "parts": [{"text": m.content}]})
+        contents.append({"role": "user", "parts": [{"text": user_message}]})
+
+        config = types.GenerateContentConfig(
+            system_instruction=system_prompt,
+            temperature=temperature,
+            max_output_tokens=max_output_tokens,
+        )
+
+        model_name = cls._client_model or cls._model()
+        try:
+            stream = client.models.generate_content_stream(
+                model=model_name,
+                contents=contents,
+                config=config,
+            )
+            for event in stream:
+                chunk = getattr(event, "text", None)
+                if not chunk:
+                    # Some events carry parts instead of a top-level .text.
+                    try:
+                        parts = event.candidates[0].content.parts
+                        chunk = " ".join(
+                            getattr(p, "text", "") or "" for p in parts
+                        )
+                    except Exception:
+                        chunk = ""
+                if chunk:
+                    yield chunk
+        except ProviderError:
+            raise
+        except Exception as e:
+            raise _map_gemini_exception(e) from e
+
 
 def _map_gemini_exception(error: Exception) -> ProviderError:
     """Translate a google-genai / google-api-core exception to our hierarchy."""

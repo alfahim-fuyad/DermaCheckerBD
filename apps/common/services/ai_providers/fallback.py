@@ -119,6 +119,13 @@ class FallbackChatService:
         if not order:
             order = ["gemini", "groq", "openrouter"]
 
+        # Output budget for every provider attempt. Read from settings so
+        # operators can tune without a code change; default 800 (down from
+        # the previous hardcoded 1200) keeps replies concise and fast.
+        max_output_tokens = int(
+            getattr(settings, "CHATBOT_MAX_OUTPUT_TOKENS", 800) or 800
+        )
+
         # Hard total budget across every provider attempt. Keeps the
         # chatbot responsive even when every provider is slow.
         deadline_seconds = float(getattr(settings, "CHATBOT_CASCADE_DEADLINE_SECONDS", 15) or 0)
@@ -162,7 +169,7 @@ class FallbackChatService:
                     history=history,
                     user_message=user_message,
                     temperature=0.4,
-                    max_output_tokens=1200,
+                    max_output_tokens=max_output_tokens,
                     language=language,
                 )
             except ProviderError as e:

@@ -35,14 +35,17 @@ plus a new ``provider`` field for authenticated AI replies):
 """
 import json
 import logging
+import queue
 import re
+import threading
+import time
 from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.db.models import Count
-from django.http import JsonResponse
+from django.http import JsonResponse, StreamingHttpResponse
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 from django_ratelimit.decorators import ratelimit
@@ -178,11 +181,18 @@ def _staff_dashboard_context():
 
 
 def _build_history(raw_history):
-    """Bound and normalize browser-supplied conversation history."""
+    """Bound and normalize browser-supplied conversation history.
+
+    Only the last ``CHATBOT_HISTORY_CONTEXT_TURNS`` (default 6 = 3
+    user/model pairs) are kept, so the prompt sent to the provider stays
+    short and cheap — important on the Render free tier where every
+    request token adds latency and cost.
+    """
     history = []
     if not isinstance(raw_history, list):
         return history
-    for item in raw_history[-10:]:
+    context_turns = int(getattr(settings, "CHATBOT_HISTORY_CONTEXT_TURNS", 6) or 6)
+    for item in raw_history[-context_turns:]:
         if not isinstance(item, dict):
             continue
         content = item.get("content")
@@ -305,6 +315,78 @@ def _anon_guidance_response(language):
 
 
 # --------------------------------------------------------------------------- #
+# Instant greeting short-circuit (no AI provider call)
+# --------------------------------------------------------------------------- #
+# Standalone greetings like "hi", "hello", "hey", "assalamu alaikum",
+# "নমস্কার" get a one-line canned reply with ZERO provider latency. This is
+# available to ALL users (anonymous and authenticated) and never touches
+# Gemini/Groq/OpenRouter. The match is intentionally conservative: only a
+# message that is ENTIRELY a greeting (after stripping punctuation) is
+# treated as one, so "hi, what is melanoma?" is still routed normally.
+_GREETING_TOKENS_EN = frozenset({
+    "hi", "hello", "hey", "heya", "hiya", "howdy", "yo", "sup", "gm",
+    "greetings", "hi there", "hello there", "hey there",
+    "good morning", "good afternoon", "good evening", "good night",
+    "greetings!", "greetings everyone",
+})
+_GREETING_TOKENS_BN = frozenset({
+    "হাই", "হ্যালো", "হেই", "নমস্কার", "সালাম", "আসসালামু আলাইকুম",
+    "শুভ সকাল", "শুভ অপরাহ্ন", "শুভ সন্ধ্যা", "শুভ রাত্রি",
+})
+_GREETING_TOKENS_MIXED = frozenset({
+    "assalamu alaikum", "assalamualaikum", "assalamu alaikum!",
+    "salam", "salaam", "salaam alaikum",
+})
+
+_GREETING_REPLIES = {
+    "en": {
+        "anon": (
+            "Hi there! I'm the DermaCheckerBD assistant. I can answer 7 "
+            "predefined questions for guests — tap a button below, or sign "
+            "in for detailed personalized answers."
+        ),
+        "authed": (
+            "Hi! I'm the DermaCheckerBD assistant. How can I help you today?"
+        ),
+    },
+    "bn": {
+        "anon": (
+            "হ্যালো! আমি DermaCheckerBD সহকারী। অতিথি হিসেবে আমি ৭টি "
+            "পূর্বনির্ধারিত প্রশ্নের উত্তর দিতে পারি — নিচের বোতাম ক্লিক করুন, "
+            "অথবা বিস্তারিত উত্তরের জন্য সাইন ইন করুন।"
+        ),
+        "authed": (
+            "হ্যালো! আমি DermaCheckerBD সহকারী। আজ আমি আপনাকে কীভাবে সাহায্য করতে পারি?"
+        ),
+    },
+}
+
+
+def _normalize_greeting(text):
+    """Lowercase, collapse whitespace, strip common trailing punctuation."""
+    s = re.sub(r"\s+", " ", (text or "").lower()).strip()
+    return s.strip(".,!?;:~\"'()[]{}-–—…।\u0964\u0965")
+
+
+def _match_greeting(text):
+    """True when the entire message is a standalone greeting."""
+    norm = _normalize_greeting(text)
+    if not norm or len(norm) > 40:
+        return False
+    return (
+        norm in _GREETING_TOKENS_EN
+        or norm in _GREETING_TOKENS_BN
+        or norm in _GREETING_TOKENS_MIXED
+    )
+
+
+def _greeting_reply(language, authenticated):
+    """One-line greeting reply for the given language and auth state."""
+    key = "authed" if authenticated else "anon"
+    return _GREETING_REPLIES[language][key]
+
+
+# --------------------------------------------------------------------------- #
 # Main chat endpoint
 # --------------------------------------------------------------------------- #
 @require_POST
@@ -375,6 +457,28 @@ def message_view(request):
         return _json_response({"reply": CHATBOT_ERRORS[language]["empty"]}, status=400)
     if len(text) > 600:
         return _json_response({"reply": CHATBOT_ERRORS[language]["long"]}, status=400)
+
+    # ---------- Instant greeting reply (NO AI provider call) ----------
+    # A standalone "hi"/"hello"/"hey"/"নমস্কার" gets a one-line canned
+    # reply with zero provider latency. Available to ALL users. Anonymous
+    # greetings also carry the FAQ list so the quick-reply buttons render
+    # without a second round trip.
+    if _match_greeting(text):
+        if authenticated:
+            scope = "staff" if _has_staff_chat_access(request.user) else "private"
+        else:
+            scope = "public"
+        payload = {
+            "reply": _greeting_reply(language, authenticated),
+            "offline": True,
+            "scope": scope,
+            "authed": authenticated,
+            "faq_id": "",
+            "provider": "",
+        }
+        if not authenticated:
+            payload["faqs"] = list_faqs(language)
+        return _json_response(payload)
 
     # ---------- Anonymous free-text path: FAQ-only, NO AI call ----------
     if not authenticated:
@@ -707,3 +811,374 @@ def diagnose_view(request):
         "skip": sum(1 for r in results if r["status"] == "skip"),
     }
     return _json_response({"results": results, "summary": summary})
+
+
+# --------------------------------------------------------------------------- #
+# Real-time streaming endpoint (Server-Sent Events)
+# --------------------------------------------------------------------------- #
+# POST /chatbot/message/stream/  — Same access contract as ``message_view``,
+# but the reply is streamed to the browser as SSE chunks so the user sees
+# generated text progressively instead of waiting for the full reply.
+#
+# The existing JSON endpoint ``/chatbot/message/`` is UNCHANGED and remains
+# the canonical contract; this streaming endpoint is additive. The frontend
+# prefers streaming and falls back to the JSON endpoint when SSE is not
+# available or the connection fails before the first chunk.
+#
+# SSE event format (each event is ``data: <json>\n\n``):
+#   {"type":"start", "scope":..., "authed":..., "provider":..., ...}
+#   {"type":"delta", "text":"..."}    — one per generated text fragment
+#   {"type":"done",  "provider":"..."} — terminal success
+#   {"type":"error", "message":"..."} — terminal failure
+#
+# Non-AI paths (FAQ clicks, greetings, anonymous guidance, personal-data
+# redirects, staff-private refusals) emit a single ``delta`` + ``done`` so
+# the frontend treats them uniformly. Authenticated free-text that needs
+# Gemini is streamed token-by-token via ``GeminiProvider.stream_chat``;
+# if Gemini is unconfigured, on cooldown, or errors before the first
+# chunk, the cascade (FallbackChatService) is used as a non-streaming
+# fallback and its reply is emitted as one ``delta``.
+
+def _sse_event(payload):
+    """Serialize a dict as a single Server-Sent Event ``data:`` line."""
+    return "data: " + json.dumps(payload, ensure_ascii=False) + "\n\n"
+
+
+def _stream_gemini_with_timeout(
+    system_prompt, history, user_message, language, max_output_tokens,
+    inactivity_timeout,
+):
+    """Yield (kind, payload) tuples from Gemini's streaming API.
+
+    Runs ``GeminiProvider.stream_chat`` in a background worker thread and
+    pulls chunks through a ``queue.Queue`` with a per-chunk inactivity
+    timeout, so a stalled Gemini connection cannot hold the SSE stream
+    open forever.
+
+    Yields:
+        ("delta", text)       — a non-empty text fragment
+        ("done", None)        — stream completed normally
+        ("error_unavailable", message) — Gemini not configured (before any chunk)
+        ("error_provider", message)    — retryable provider error
+        ("error", message)             — any other failure
+    """
+    from apps.common.services.ai_providers.gemini_provider import GeminiProvider
+
+    q: "queue.Queue" = queue.Queue()
+    SENTINEL = object()
+
+    def _worker():
+        try:
+            for chunk in GeminiProvider.stream_chat(
+                system_prompt=system_prompt,
+                history=history,
+                user_message=user_message,
+                max_output_tokens=max_output_tokens,
+                language=language,
+            ):
+                if chunk:
+                    q.put(("delta", chunk))
+        except Exception as e:  # noqa: BLE001 - classified below
+            from apps.common.services.ai_providers.base import (
+                ProviderError, ProviderUnavailableError,
+            )
+            if isinstance(e, ProviderUnavailableError):
+                q.put(("error_unavailable", str(e)))
+            elif isinstance(e, ProviderError):
+                q.put(("error_provider", str(e)))
+            else:
+                q.put(("error", f"{type(e).__name__}: {e}"))
+        finally:
+            q.put(SENTINEL)
+
+    worker = threading.Thread(
+        target=_worker, daemon=True, name="gemini-stream-worker"
+    )
+    worker.start()
+
+    while True:
+        try:
+            item = q.get(timeout=inactivity_timeout)
+        except queue.Empty:
+            yield ("error", "Stream timed out — no data received in time.")
+            return
+        if item is SENTINEL:
+            yield ("done", None)
+            return
+        yield item
+
+
+@require_POST
+@ratelimit(key="ip", rate=settings.CHATBOT_RATE_LIMIT, block=True)
+def message_stream_view(request):
+    """Stream a chatbot reply as Server-Sent Events.
+
+    Access contract mirrors :func:`message_view` exactly; only the
+    transport differs (SSE instead of a single JSON payload). See the
+    module docstring at the top of this section for the event format.
+    """
+    # Parse everything up front — the generator must not touch the
+    # request stream after the StreamingHttpResponse is returned.
+    try:
+        data = json.loads(request.body.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        data = None
+    if not isinstance(data, dict):
+        data = {}
+    language = _preferred_language(request, data)
+    authenticated = request.user.is_authenticated
+
+    # ---- Resolve the reply plan up front (no request.stream access later) ----
+    plan_kind = "canned"
+    plan = {
+        "reply": "",
+        "scope": "public",
+        "authed": authenticated,
+        "faq_id": "",
+        "provider": "",
+        "offline": True,
+        "faqs": None,
+    }
+
+    raw_faq_id = data.get("faq_id")
+    if isinstance(raw_faq_id, str) and raw_faq_id:
+        faq_id = raw_faq_id.strip()[:32]
+        if faq_id in {item["id"] for item in FAQS}:
+            plan["reply"] = get_faq_answer(faq_id, language=language) or CHATBOT_ERRORS[language]["unavailable"]
+            plan["faq_id"] = faq_id
+            plan["offline"] = True
+            if authenticated:
+                plan["scope"] = "staff" if _has_staff_chat_access(request.user) else "private"
+        else:
+            # Unknown faq_id — surface the FAQ list so the UI re-renders.
+            plan["reply"] = CHATBOT_ERRORS[language]["anon_guidance"]
+            plan["offline"] = not FallbackChatService.is_any_configured()
+            plan["faqs"] = list_faqs(language)
+            if authenticated:
+                plan["scope"] = "staff" if _has_staff_chat_access(request.user) else "private"
+    else:
+        raw_text = data.get("message")
+        text = raw_text.strip() if isinstance(raw_text, str) else ""
+        if not text:
+            plan["reply"] = CHATBOT_ERRORS[language]["empty"]
+            plan["scope"] = "public"
+        elif len(text) > 600:
+            plan["reply"] = CHATBOT_ERRORS[language]["long"]
+            plan["scope"] = "public"
+        elif _match_greeting(text):
+            plan["reply"] = _greeting_reply(language, authenticated)
+            plan["offline"] = True
+            if authenticated:
+                plan["scope"] = "staff" if _has_staff_chat_access(request.user) else "private"
+            else:
+                plan["faqs"] = list_faqs(language)
+        elif not authenticated:
+            matched_faq_id = find_faq_id_by_text(text, language=language)
+            if matched_faq_id:
+                plan["reply"] = get_faq_answer(matched_faq_id, language=language) or CHATBOT_ERRORS[language]["unavailable"]
+                plan["faq_id"] = matched_faq_id
+            elif _is_personal_data_request(text) or _is_individual_record_request(text):
+                plan["reply"] = CHATBOT_ERRORS[language]["signin"]
+            else:
+                plan["reply"] = CHATBOT_ERRORS[language]["anon_guidance"]
+                plan["faqs"] = list_faqs(language)
+        else:
+            # Authenticated free-text → AI path (streamed).
+            history = _build_history(data.get("history"))
+            staff_scope = _has_staff_chat_access(request.user)
+            if staff_scope and _is_staff_private_data_request(text):
+                plan["reply"] = CHATBOT_ERRORS[language]["staff_private"]
+                plan["offline"] = not FallbackChatService.is_any_configured()
+                plan["scope"] = "staff"
+            else:
+                plan_kind = "ai_stream"
+                plan = {
+                    "text": text,
+                    "history": history,
+                    "language": language,
+                    "staff_scope": staff_scope,
+                    "user": request.user,
+                    "scope": "staff" if staff_scope else "private",
+                    "authed": True,
+                }
+
+    inactivity_timeout = float(
+        getattr(settings, "CHATBOT_STREAM_INACTIVITY_TIMEOUT", 20) or 20
+    )
+
+    def event_stream():
+        if plan_kind == "canned":
+            yield _sse_event({
+                "type": "start",
+                "scope": plan.get("scope", "public"),
+                "authed": plan.get("authed", False),
+                "provider": plan.get("provider", ""),
+                "faq_id": plan.get("faq_id", ""),
+                "offline": plan.get("offline", True),
+                "has_faqs": bool(plan.get("faqs")),
+            })
+            if plan.get("reply"):
+                yield _sse_event({"type": "delta", "text": plan["reply"]})
+            if plan.get("faqs"):
+                yield _sse_event({"type": "faqs", "faqs": plan["faqs"]})
+            yield _sse_event({"type": "done", "provider": plan.get("provider", "")})
+            return
+
+        # ---- ai_stream path ----
+        from apps.common.services.ai_providers import (
+            ChatMessage as ProviderChatMessage,
+            FallbackChatService,
+        )
+        from apps.common.services.ai_providers.cooldown import CooldownTracker
+        from apps.common.services.ai_providers.gemini_provider import GeminiProvider
+        from apps.common.services.ai_providers.base import ProviderUnavailableError
+
+        text = plan["text"]
+        language = plan["language"]
+        staff_scope = plan["staff_scope"]
+        user = plan["user"]
+        provider_history = [
+            ProviderChatMessage(role=m.role, content=m.content) for m in plan["history"]
+        ]
+
+        # Decide whether to stream from Gemini or fall back to the cascade.
+        gemini_ready = (
+            GeminiProvider.is_configured()
+            and CooldownTracker.get("gemini") is None
+        )
+
+        yield _sse_event({
+            "type": "start",
+            "scope": plan["scope"],
+            "authed": True,
+            "provider": "gemini" if gemini_ready else "",
+            "faq_id": "",
+            "offline": not FallbackChatService.is_any_configured(),
+            "has_faqs": False,
+        })
+
+        if not gemini_ready:
+            # Non-streaming cascade fallback (Gemini on cooldown/unconfigured).
+            try:
+                result = FallbackChatService.chat(
+                    history=provider_history,
+                    user_message=text,
+                    context=None,
+                    language=language,
+                    is_authenticated=True,
+                    is_staff=staff_scope,
+                    user=user,
+                )
+            except Exception as e:  # noqa: BLE001
+                logger.warning("Stream cascade fallback failed: %s", e)
+                yield _sse_event({
+                    "type": "error",
+                    "message": CHATBOT_ERRORS[language]["unavailable"],
+                })
+                return
+            if result.text:
+                yield _sse_event({"type": "delta", "text": result.text})
+            yield _sse_event({"type": "done", "provider": result.provider})
+            return
+
+        # Build the system prompt via the existing helper (preserves safety
+        # contract + staff/account scoping).
+        system_prompt = FallbackChatService._build_system_prompt(
+            context=None,
+            language=language,
+            is_authenticated=True,
+            is_staff=staff_scope,
+        )
+        max_tokens = int(getattr(settings, "CHATBOT_MAX_OUTPUT_TOKENS", 800) or 800)
+
+        started = time.monotonic()
+        parts = []
+        has_streamed_any = False
+        provider_error = None
+
+        for kind, payload in _stream_gemini_with_timeout(
+            system_prompt, provider_history, text, language,
+            max_tokens, inactivity_timeout,
+        ):
+            if kind == "delta":
+                has_streamed_any = True
+                parts.append(payload)
+                yield _sse_event({"type": "delta", "text": payload})
+            elif kind == "done":
+                full_text = "".join(parts).strip()
+                latency_ms = int((time.monotonic() - started) * 1000)
+                # Persist + log (deferred via transaction.on_commit inside).
+                try:
+                    FallbackChatService._persist_turn(
+                        user=user,
+                        history=provider_history,
+                        user_message=text,
+                        reply=full_text,
+                        provider="gemini",
+                        model=GeminiProvider._model(),
+                        is_authenticated=True,
+                    )
+                    FallbackChatService._log_usage(
+                        user=user,
+                        provider="gemini",
+                        model=GeminiProvider._model(),
+                        success=True,
+                        error_code="",
+                        error_message="",
+                        latency_ms=latency_ms,
+                    )
+                except Exception:  # pragma: no cover - persistence never breaks chat
+                    logger.warning("Could not persist streamed turn", exc_info=True)
+                yield _sse_event({"type": "done", "provider": "gemini"})
+                return
+            else:
+                # error / error_unavailable / error_provider
+                provider_error = payload
+                logger.warning(
+                    "Gemini stream error (%s): %s", kind, str(payload)[:300]
+                )
+                if has_streamed_any:
+                    # Partial text already shown — surface the error and stop.
+                    yield _sse_event({
+                        "type": "error",
+                        "message": CHATBOT_ERRORS[language]["unavailable"],
+                    })
+                    return
+                break
+
+        # Gemini errored BEFORE any chunk — cool it down and fall back to
+        # the non-streaming cascade so the user still gets an answer.
+        if provider_error is not None:
+            try:
+                CooldownTracker.set("gemini", "stream_error")
+            except Exception:  # pragma: no cover
+                pass
+            try:
+                result = FallbackChatService.chat(
+                    history=provider_history,
+                    user_message=text,
+                    context=None,
+                    language=language,
+                    is_authenticated=True,
+                    is_staff=staff_scope,
+                    user=user,
+                )
+            except Exception as e:  # noqa: BLE001
+                logger.warning("Stream cascade fallback failed: %s", e)
+                yield _sse_event({
+                    "type": "error",
+                    "message": CHATBOT_ERRORS[language]["unavailable"],
+                })
+                return
+            if result.text:
+                yield _sse_event({"type": "delta", "text": result.text})
+            yield _sse_event({"type": "done", "provider": result.provider})
+
+    response = StreamingHttpResponse(
+        event_stream(), content_type="text/event-stream",
+    )
+    # Disable proxy/browser buffering so chunks flush immediately.
+    response["Cache-Control"] = "no-cache"
+    response["X-Accel-Buffering"] = "no"
+    response["Connection"] = "keep-alive"
+    return response

@@ -410,6 +410,28 @@ OPENROUTER_SITE_NAME = os.environ.get("OPENROUTER_SITE_NAME", "DermaCheckerBD").
 # Cap on how many turns we persist server-side per user conversation.
 CHATBOT_HISTORY_KEEP = int(os.environ.get("CHATBOT_HISTORY_KEEP", "40"))
 
+# Max output tokens for a single chatbot reply. Lowered from the previous
+# 1200 default to 800: still plenty for the 1–3 sentence general answers or
+# a short medical paragraph with safety guidance, and faster end-to-end.
+# Env-overridable so operators can tune without a code change.
+CHATBOT_MAX_OUTPUT_TOKENS = int(
+    os.environ.get("CHATBOT_MAX_OUTPUT_TOKENS", "800")
+)
+
+# Number of prior turns sent to the provider as conversation context.
+# Kept small (last 6 = 3 user/model pairs) so the prompt stays short and
+# cheap, which matters on the Render free tier.
+CHATBOT_HISTORY_CONTEXT_TURNS = int(
+    os.environ.get("CHATBOT_HISTORY_CONTEXT_TURNS", "6")
+)
+
+# During SSE streaming, if no chunk arrives within this many seconds the
+# stream is aborted and the user sees a friendly error instead of a
+# forever-spinning cursor.
+CHATBOT_STREAM_INACTIVITY_TIMEOUT = float(
+    os.environ.get("CHATBOT_STREAM_INACTIVITY_TIMEOUT", "20")
+)
+
 # When True, the chatbot view defers ChatUsageLog writes and
 # ChatConversation persistence to run AFTER the HTTP response is sent
 # (via transaction.on_commit). This keeps the chatbot reply path fast

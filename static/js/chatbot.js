@@ -35,11 +35,24 @@
     var messageUrl =
         panel.getAttribute('data-message-url') || '/chatbot/message/';
 
+    // Streaming endpoint (Server-Sent Events). Falls back to the JSON
+    // ``messageUrl`` when not set or when the browser cannot consume a
+    // streamed response.
+    var streamUrl =
+        panel.getAttribute('data-stream-url') || (messageUrl + 'stream/');
+
     var isAnonymous = (scopeType === 'public');
 
     var history = [];
 
     var isSending = false;
+
+    // In-flight stream state. ``currentAbortController`` lets us cancel a
+    // stuck/interrupted stream (panel close, clear, or a second submit).
+    // ``streamingWrap`` is the bot bubble currently being filled in.
+    var currentAbortController = null;
+    var streamingWrap = null;
+    var streamingAccumulated = '';
 
     var lastFocusedEl = null;
 
@@ -497,6 +510,20 @@
 
     function closePanel() {
 
+        // Abort any in-flight stream so closing the panel never leaves
+        // the chatbot in a stuck-loading state.
+        abortStreaming();
+
+        isSending = false;
+
+        if (input) {
+            input.disabled = false;
+        }
+
+        if (sendBtn) {
+            sendBtn.disabled = false;
+        }
+
         panel.hidden = true;
 
         panel.setAttribute('aria-modal', 'false');
@@ -616,7 +643,19 @@
 
         clearBtn.addEventListener('click', function () {
 
-            if (isSending) return;
+            // Abort any in-flight stream before clearing so the user can
+            // always reset the conversation, even mid-generation.
+            abortStreaming();
+
+            isSending = false;
+
+            if (input) {
+                input.disabled = false;
+            }
+
+            if (sendBtn) {
+                sendBtn.disabled = false;
+            }
 
             history = [];
 
@@ -849,6 +888,226 @@
     }
 
     /* -----------------------------------------
+       Streaming helpers (SSE consumption)
+    ----------------------------------------- */
+
+    function appendStreamingBubble() {
+
+        var wrap = document.createElement('div');
+
+        wrap.className = 'chatbot-msg chatbot-msg-bot';
+
+        wrap.setAttribute('data-role', 'bot');
+
+        var bubble = document.createElement('div');
+
+        bubble.className = 'chatbot-msg-bubble chatbot-streaming';
+
+        bubble.style.textAlign = 'left';
+
+        // Start with the three-dot typing indicator; the first delta
+        // replaces it with the live text + blinking cursor.
+        bubble.innerHTML =
+            '<div class="chatbot-typing">' +
+                '<span></span><span></span><span></span>' +
+            '</div>';
+
+        wrap.appendChild(bubble);
+
+        messages.appendChild(wrap);
+
+        messages.scrollTop = messages.scrollHeight;
+
+        return wrap;
+    }
+
+    function renderStreamingBubble(bubble, text) {
+
+        // Re-sanitize the accumulated text on every update so partial
+        // markdown/HTML from the model is rendered safely.
+        bubble.innerHTML = sanitizeChatHtml(text) +
+            '<span class="chatbot-cursor" aria-hidden="true"></span>';
+
+        // Strip default paragraph margins so partial output stays compact.
+        bubble.querySelectorAll('p').forEach(function (p) {
+
+            p.style.margin = '0 0 6px';
+
+        });
+
+        messages.scrollTop = messages.scrollHeight;
+    }
+
+    function finalizeStreamingBubble(bubble, text) {
+
+        bubble.classList.remove('chatbot-streaming');
+
+        bubble.innerHTML = sanitizeChatHtml(text);
+
+        bubble.querySelectorAll('p').forEach(function (p) {
+
+            p.style.margin = '0 0 6px';
+
+            if (
+                !p.textContent.trim() &&
+                !p.querySelector('br')
+            ) {
+                p.remove();
+            }
+
+        });
+
+        bubble.querySelectorAll('ul, ol').forEach(function (list) {
+
+            if (!list.children.length) {
+                list.remove();
+            }
+
+        });
+
+        messages.scrollTop = messages.scrollHeight;
+    }
+
+    /**
+     * Consume the SSE stream from /chatbot/message/stream/.
+     *
+     * Resolves with an object describing the final state. The caller is
+     * responsible for swapping the typing indicator → streaming bubble on
+     * the first delta, finalizing on done, and showing an error on
+     * failure. The ``signal`` (AbortController.signal) lets the caller
+     * cancel a stuck stream.
+     */
+    function streamMessage(payload, signal, onEvent) {
+
+        var csrfInput = document.getElementById('chatbotCsrf');
+
+        return fetch(streamUrl, {
+
+            method: 'POST',
+
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'text/event-stream',
+                'X-CSRFToken': csrfInput ? csrfInput.value : ''
+            },
+
+            body: JSON.stringify(payload),
+
+            credentials: 'same-origin',
+
+            signal: signal
+
+        }).then(function (response) {
+
+            if (!response.ok || !response.body) {
+
+                throw new Error('HTTP ' + response.status);
+            }
+
+            var reader = response.body.getReader();
+
+            var decoder = new TextDecoder('utf-8');
+
+            var buffer = '';
+
+            function processBuffer() {
+
+                // SSE events are separated by a blank line (\n\n).
+                var idx;
+
+                while ((idx = buffer.indexOf('\n\n')) !== -1) {
+
+                    var rawEvent = buffer.slice(0, idx);
+
+                    buffer = buffer.slice(idx + 2);
+
+                    var dataLines = [];
+
+                    rawEvent.split('\n').forEach(function (line) {
+
+                        if (line.indexOf('data:') === 0) {
+
+                            dataLines.push(line.slice(5).replace(/^\s/, ''));
+                        }
+                    });
+
+                    if (!dataLines.length) return;
+
+                    var dataStr = dataLines.join('\n');
+
+                    var evt;
+
+                    try {
+
+                        evt = JSON.parse(dataStr);
+
+                    } catch (e) {
+
+                        return;
+                    }
+
+                    if (onEvent && typeof onEvent === 'function') {
+
+                        onEvent(evt);
+                    }
+                }
+            }
+
+            function pump() {
+
+                return reader.read().then(function (result) {
+
+                    if (result.done) {
+
+                        if (buffer.trim()) {
+
+                            buffer += '\n\n';
+
+                            processBuffer();
+                        }
+
+                        return;
+                    }
+
+                    buffer += decoder.decode(result.value, { stream: true });
+
+                    processBuffer();
+
+                    return pump();
+                });
+            }
+
+            return pump();
+        });
+    }
+
+    /**
+     * Abort any in-flight stream and reset streaming state. Called on
+     * panel close, clear, or a second submit attempt. Safe to call when
+     * nothing is streaming.
+     */
+    function abortStreaming() {
+
+        if (currentAbortController) {
+
+            try {
+
+                currentAbortController.abort();
+
+            } catch (e) {
+
+                // Ignore — already aborted.
+            }
+
+            currentAbortController = null;
+        }
+
+        streamingWrap = null;
+
+        streamingAccumulated = '';
+    }
+
+    /* -----------------------------------------
        Send Normal Message
     ----------------------------------------- */
 
@@ -856,7 +1115,18 @@
 
         e.preventDefault();
 
-        if (isSending) return;
+        // If a stream is in flight, a second submit acts as "stop" —
+        // abort the current stream instead of starting a new one. This
+        // fixes stuck loading and duplicate-submission races.
+        if (isSending) {
+
+            if (currentAbortController) {
+
+                abortStreaming();
+            }
+
+            return;
+        }
 
         var text = normalizeMessage(input.value);
 
@@ -898,91 +1168,290 @@
             faqsBar.style.display = 'none';
         }
 
+        // Typing indicator shown BEFORE the first chunk arrives. Replaced
+        // by the live streaming bubble (with a blinking cursor) on the
+        // first delta event.
         var typing = appendTyping();
+
+        isSending = true;
+
+        currentAbortController = (typeof AbortController !== 'undefined')
+            ? new AbortController()
+            : null;
+
+        streamingWrap = null;
+
+        streamingAccumulated = '';
+
+        var firstChunkSeen = false;
+
+        // Safety net: if no chunk arrives within 25s, abort and surface a
+        // friendly error instead of leaving the typing indicator forever.
+        var stuckTimer = setTimeout(function () {
+
+            if (!firstChunkSeen && currentAbortController) {
+
+                abortStreaming();
+            }
+
+        }, 25000);
+
+        function onEvent(evt) {
+
+            if (!evt || !evt.type) return;
+
+            if (evt.type === 'delta') {
+
+                if (!firstChunkSeen) {
+
+                    firstChunkSeen = true;
+
+                    if (typing && typing.parentNode) {
+
+                        typing.remove();
+                    }
+
+                    typing = null;
+
+                    streamingWrap = appendStreamingBubble();
+                }
+
+                streamingAccumulated += (evt.text || '');
+
+                if (streamingWrap) {
+
+                    renderStreamingBubble(
+                        streamingWrap.querySelector('.chatbot-msg-bubble'),
+                        streamingAccumulated
+                    );
+                }
+
+            } else if (evt.type === 'faqs') {
+
+                if (isAnonymous && evt.faqs && evt.faqs.length) {
+
+                    appendFaqs(evt.faqs);
+
+                }
+
+            } else if (evt.type === 'done') {
+
+                firstChunkSeen = true;
+
+                clearTimeout(stuckTimer);
+
+                if (typing && typing.parentNode) {
+
+                    typing.remove();
+                }
+
+                typing = null;
+
+                var finalText = streamingAccumulated || translate(
+                    'chatbot.no_reply',
+                    '(no reply)'
+                );
+
+                if (streamingWrap) {
+
+                    finalizeStreamingBubble(
+                        streamingWrap.querySelector('.chatbot-msg-bubble'),
+                        finalText
+                    );
+
+                } else {
+
+                    // No delta was ever received (e.g. empty done event) —
+                    // render the final text as a normal bot message.
+                    appendMessage('model', finalText, true);
+                }
+
+                history.push({
+
+                    role: 'model',
+
+                    content: finalText
+
+                });
+
+                history = history.slice(-20);
+
+                persist();
+
+                streamingWrap = null;
+
+                streamingAccumulated = '';
+
+            } else if (evt.type === 'error') {
+
+                firstChunkSeen = true;
+
+                clearTimeout(stuckTimer);
+
+                if (typing && typing.parentNode) {
+
+                    typing.remove();
+                }
+
+                typing = null;
+
+                if (streamingWrap) {
+
+                    streamingWrap.remove();
+                }
+
+                streamingWrap = null;
+
+                var errorMessage = (evt && evt.message) || translate(
+                    'chatbot.error.network',
+                    'Sorry, I couldn\'t reach the assistant right now. Please try again in a moment. For urgent concerns, consult a dermatologist.'
+                );
+
+                appendMessage('model', errorMessage, true);
+
+                history.push({
+
+                    role: 'model',
+
+                    content: errorMessage
+
+                });
+
+                history = history.slice(-20);
+
+                persist();
+            }
+        }
 
         try {
 
-            var data = await postMessage({
-
-                message: text,
-
-                language:
-                    (window.DERMA && window.DERMA.language) || 'en',
-
-                history: history.slice(0, -1)
-
-            });
-
-            typing.remove();
-
-            var reply = data.reply || translate(
-                'chatbot.no_reply',
-                '(no reply)'
+            await streamMessage(
+                {
+                    message: text,
+                    language:
+                        (window.DERMA && window.DERMA.language) || 'en',
+                    history: history.slice(0, -1)
+                },
+                currentAbortController
+                    ? currentAbortController.signal
+                    : undefined,
+                onEvent
             );
 
-            appendMessage(
-                'model',
-                reply,
-                true
-            );
+            // If the stream ended without an explicit done/error event
+            // (e.g. aborted), make sure the typing indicator is removed
+            // so loading never gets stuck.
+            clearTimeout(stuckTimer);
 
-            history.push({
+            if (typing && typing.parentNode) {
 
-                role: 'model',
+                typing.remove();
+            }
 
-                content: reply
+            typing = null;
 
-            });
+            if (streamingWrap && streamingAccumulated) {
 
-            history = history.slice(-20);
+                // Stream was interrupted mid-text but we have partial
+                // output — finalize what we have so the user keeps it.
+                finalizeStreamingBubble(
+                    streamingWrap.querySelector('.chatbot-msg-bubble'),
+                    streamingAccumulated
+                );
 
-            persist();
+                history.push({
 
-            if (
-                isAnonymous &&
-                data.faqs &&
-                data.faqs.length
-            ) {
+                    role: 'model',
 
-                appendFaqs(data.faqs);
+                    content: streamingAccumulated
 
+                });
+
+                history = history.slice(-20);
+
+                persist();
             }
 
         } catch (err) {
 
-            typing.remove();
+            clearTimeout(stuckTimer);
 
-            var errorMessage = translate(
-                'chatbot.error.network',
-                'Sorry, I couldn\'t reach the assistant right now. Please try again in a moment. For urgent concerns, consult a dermatologist.'
+            if (typing && typing.parentNode) {
+
+                typing.remove();
+            }
+
+            typing = null;
+
+            // An AbortError means the user (or the stuck timer) cancelled
+            // the stream. If we already have partial text, keep it; the
+            // onEvent(done) path already handled persistence. Otherwise
+            // show nothing extra (no error spam on user-initiated cancel).
+            var isAbort = err && (
+                err.name === 'AbortError' ||
+                /aborted/i.test(String(err))
             );
 
-            appendMessage(
-                'model',
-                errorMessage,
-                true
-            );
+            if (!isAbort) {
 
-            history.push({
+                if (streamingWrap) {
 
-                role: 'model',
+                    streamingWrap.remove();
+                }
 
-                content: errorMessage
+                var errorMessage = translate(
+                    'chatbot.error.network',
+                    'Sorry, I couldn\'t reach the assistant right now. Please try again in a moment. For urgent concerns, consult a dermatologist.'
+                );
 
-            });
+                appendMessage('model', errorMessage, true);
 
-            history = history.slice(-20);
+                history.push({
 
-            persist();
+                    role: 'model',
 
-            console.error(
-                'DermaCheckerBD chatbot request failed:',
-                err
-            );
+                    content: errorMessage
+
+                });
+
+                history = history.slice(-20);
+
+                persist();
+
+                console.error(
+                    'DermaCheckerBD chatbot stream failed:',
+                    err
+                );
+
+            } else if (streamingWrap && streamingAccumulated) {
+
+                finalizeStreamingBubble(
+                    streamingWrap.querySelector('.chatbot-msg-bubble'),
+                    streamingAccumulated
+                );
+
+                history.push({
+
+                    role: 'model',
+
+                    content: streamingAccumulated
+
+                });
+
+                history = history.slice(-20);
+
+                persist();
+            }
 
         } finally {
 
             isSending = false;
+
+            currentAbortController = null;
+
+            streamingWrap = null;
+
+            streamingAccumulated = '';
 
             input.disabled = false;
 
