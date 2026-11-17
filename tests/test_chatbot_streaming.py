@@ -236,6 +236,66 @@ class StreamingEndpointContractTests(TestCase):
         deltas = [e.get("text", "") for e in events if e.get("type") == "delta"]
         self.assertEqual("".join(deltas), "Canned cascade reply.")
 
+    def test_default_provider_order_is_groq_first(self):
+        """The cascade priority is Groq -> OpenRouter -> Gemini."""
+        from django.conf import settings
+        order = list(getattr(settings, "CHATBOT_PROVIDER_ORDER", []))
+        self.assertEqual(order, ["groq", "openrouter", "gemini"])
+
+    def test_stream_prefers_groq_over_gemini_when_both_configured(self):
+        """With Groq configured, the stream delegates to the cascade (which
+        tries Groq first) instead of streaming from Gemini — even when
+        Gemini is also configured. This is the new priority contract."""
+        self.client.force_login(self.owner)
+        with patch(
+            "apps.common.services.ai_providers.groq_provider.GroqProvider.is_configured",
+            return_value=True,
+        ), patch(
+            "apps.common.services.ai_providers.gemini_provider.GeminiProvider.is_configured",
+            return_value=True,
+        ), patch(
+            "apps.common.services.ai_providers.cooldown.CooldownTracker.get",
+            return_value=None,
+        ), patch(
+            "apps.common.services.ai_providers.fallback.FallbackChatService.chat",
+            return_value=type("R", (), {
+                "text": "Groq answered first.",
+                "provider": "groq",
+            })(),
+        ), patch(
+            "apps.common.services.ai_providers.gemini_provider.GeminiProvider.stream_chat",
+        ) as stream_chat:
+            response = self._stream(
+                {"message": "What is melanoma?", "language": "en"}
+            )
+            events = _sse_events(response)
+        self.assertEqual(response.status_code, 200)
+        # The cascade (Groq) answered; Gemini streaming was never invoked.
+        self.assertEqual(events[-1].get("provider"), "groq")
+        stream_chat.assert_not_called()
+
+    def test_stream_emits_exact_unavailable_message_when_all_providers_fail(self):
+        """When every provider is unconfigured, the stream surfaces the exact
+        'AI services are temporarily unavailable' message as a delta and
+        terminates with ``done`` — never infinite loading."""
+        self.client.force_login(self.owner)
+        # No provider mocks: every provider reads settings and reports
+        # unconfigured, so the cascade returns the canned all-fail reply.
+        response = self._stream(
+            {"message": "What is melanoma?", "language": "en"}
+        )
+        self.assertEqual(response.status_code, 200)
+        events = _sse_events(response)
+        types = [e.get("type") for e in events]
+        self.assertEqual(types[-1], "done")
+        deltas = "".join(
+            e.get("text", "") for e in events if e.get("type") == "delta"
+        )
+        self.assertEqual(
+            deltas,
+            "AI services are temporarily unavailable. Please try again later.",
+        )
+
     def test_staff_private_request_refused_via_stream(self):
         from django.contrib.auth.models import Permission
         staff = User.objects.create_user(

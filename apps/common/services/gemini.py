@@ -1,6 +1,6 @@
 """
 GeminiService: server-side wrapper around the multi-provider AI fallback
-cascade (Gemini -> Groq -> OpenRouter).
+cascade (Groq -> OpenRouter -> Gemini).
 
 SECURITY CONTRACT:
 - API keys are read from settings (env-driven) and NEVER exposed to the
@@ -148,16 +148,8 @@ CANNED_RESPONSES = [
 ]
 
 GEMINI_UNAVAILABLE_RESPONSES = {
-    "en": (
-        "The assistant is temporarily unavailable. Please try again shortly. "
-        "DermaCheckerBD is experimental and does not provide a medical diagnosis; "
-        "contact a qualified dermatologist if you are concerned about a lesion."
-    ),
-    "bn": (
-        "সহকারীটি সাময়িকভাবে অনুপলব্ধ। কিছুক্ষণ পর আবার চেষ্টা করুন। "
-        "DermaCheckerBD পরীক্ষামূলক এবং চিকিৎসা-নির্ণয় দেয় না; কোনো দাগ নিয়ে "
-        "উদ্বেগ থাকলে যোগ্য চর্মরোগ বিশেষজ্ঞের পরামর্শ নিন।"
-    ),
+    "en": "AI services are temporarily unavailable. Please try again later.",
+    "bn": "AI সেবাসমূহ সাময়িকভাবে অনুপলব্ধ। অনুগ্রহ করে পরে আবার চেষ্টা করুন।",
 }
 
 GEMINI_INCOMPLETE_RESPONSES = {
@@ -279,7 +271,7 @@ class GeminiService:
 
         This is the backward-compatible entry point. In production it
         delegates to ``FallbackChatService.chat`` which performs the
-        multi-provider cascade (Gemini -> Groq -> OpenRouter) with
+        multi-provider cascade (Groq -> OpenRouter -> Gemini) with
         cooldowns and usage logging. Tests that patch this method
         bypass the cascade entirely.
 

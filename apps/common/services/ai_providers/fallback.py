@@ -7,7 +7,7 @@ calls. It:
        existing Gemini prompt builders so the safety contract and
        account/staff scoping remain unchanged).
     2. Walks ``settings.CHATBOT_PROVIDER_ORDER`` (default
-       ``["gemini", "groq", "openrouter"]``).
+       ``["groq", "openrouter", "gemini"]``).
     3. Skips providers that are on cooldown or not configured.
     4. Calls the first available provider. On a retryable error it
        records a cooldown, logs the failure via ``ChatUsageLog``, and
@@ -115,9 +115,9 @@ class FallbackChatService:
             is_staff=is_staff,
         )
 
-        order = list(getattr(settings, "CHATBOT_PROVIDER_ORDER", ["gemini", "groq", "openrouter"]))
+        order = list(getattr(settings, "CHATBOT_PROVIDER_ORDER", ["groq", "openrouter", "gemini"]))
         if not order:
-            order = ["gemini", "groq", "openrouter"]
+            order = ["groq", "openrouter", "gemini"]
 
         # Output budget for every provider attempt. Read from settings so
         # operators can tune without a code change; default 800 (down from
@@ -296,7 +296,7 @@ class FallbackChatService:
     @classmethod
     def describe_providers(cls) -> List[Dict[str, Any]]:
         out = []
-        for slug in getattr(settings, "CHATBOT_PROVIDER_ORDER", ["gemini", "groq", "openrouter"]):
+        for slug in getattr(settings, "CHATBOT_PROVIDER_ORDER", ["groq", "openrouter", "gemini"]):
             provider_cls = PROVIDER_REGISTRY.get(slug)
             if not provider_cls:
                 continue
@@ -316,7 +316,7 @@ class FallbackChatService:
         """True when at least one provider can serve authenticated users."""
         return any(
             PROVIDER_REGISTRY[slug].is_configured()
-            for slug in getattr(settings, "CHATBOT_PROVIDER_ORDER", ["gemini", "groq", "openrouter"])
+            for slug in getattr(settings, "CHATBOT_PROVIDER_ORDER", ["groq", "openrouter", "gemini"])
             if slug in PROVIDER_REGISTRY
         )
 

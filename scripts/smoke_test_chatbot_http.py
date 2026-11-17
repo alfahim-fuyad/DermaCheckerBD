@@ -149,7 +149,7 @@ def main():
     for p in r.json().get("providers", []):
         print(f"      {p['name']}: configured={p['configured']}, cooldown={p['cooldown']}")
     assert r.status_code == 200
-    assert r.json()["order"] == ["gemini", "groq", "openrouter"]
+    assert r.json()["order"] == ["groq", "openrouter", "gemini"]
     print("    PASS\n")
 
     # --- 10. /chatbot/usage/ requires staff ---

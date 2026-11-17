@@ -5,7 +5,7 @@ SECURITY + ACCESS CONTRACT:
     * Anonymous users ONLY ever receive the 7 predefined FAQs (see
       ``apps.chatbot.faqs``). No AI provider is ever called for them.
     * Authenticated users get the full AI-powered chatbot via the
-      multi-provider fallback cascade (Gemini -> Groq -> OpenRouter).
+      multi-provider fallback cascade (Groq -> OpenRouter -> Gemini).
     * The 7 FAQ button clicks (``faq_id`` payload field) are available
       to ALL users — anonymous and authenticated — so the 7 Q&A support
       works for everyone.
@@ -712,7 +712,7 @@ def diagnose_view(request):
     prompt = request.GET.get("prompt", "Reply with the single word: hello")[:200]
     system_prompt = "You are a test assistant. Reply briefly."
     results = []
-    order = list(getattr(settings, "CHATBOT_PROVIDER_ORDER", ["gemini", "groq", "openrouter"]))
+    order = list(getattr(settings, "CHATBOT_PROVIDER_ORDER", ["groq", "openrouter", "gemini"]))
 
     for slug in order:
         provider_cls = PROVIDER_REGISTRY.get(slug)
@@ -833,11 +833,13 @@ def diagnose_view(request):
 #
 # Non-AI paths (FAQ clicks, greetings, anonymous guidance, personal-data
 # redirects, staff-private refusals) emit a single ``delta`` + ``done`` so
-# the frontend treats them uniformly. Authenticated free-text that needs
-# Gemini is streamed token-by-token via ``GeminiProvider.stream_chat``;
-# if Gemini is unconfigured, on cooldown, or errors before the first
-# chunk, the cascade (FallbackChatService) is used as a non-streaming
-# fallback and its reply is emitted as one ``delta``.
+# the frontend treats them uniformly. Authenticated free-text follows the
+# configured provider priority (default Groq -> OpenRouter -> Gemini).
+# When Gemini is the first available provider, its reply is streamed
+# token-by-token via ``GeminiProvider.stream_chat``; otherwise the cascade
+# (FallbackChatService) is used as a non-streaming fallback and its reply
+# is emitted as one ``delta``. If Gemini errors before the first chunk,
+# the cascade is tried so a failure/timeout cascades to the next provider.
 
 def _sse_event(payload):
     """Serialize a dict as a single Server-Sent Event ``data:`` line."""
@@ -1028,6 +1030,7 @@ def message_stream_view(request):
         from apps.common.services.ai_providers import (
             ChatMessage as ProviderChatMessage,
             FallbackChatService,
+            PROVIDER_REGISTRY,
         )
         from apps.common.services.ai_providers.cooldown import CooldownTracker
         from apps.common.services.ai_providers.gemini_provider import GeminiProvider
@@ -1041,11 +1044,24 @@ def message_stream_view(request):
             ProviderChatMessage(role=m.role, content=m.content) for m in plan["history"]
         ]
 
-        # Decide whether to stream from Gemini or fall back to the cascade.
-        gemini_ready = (
-            GeminiProvider.is_configured()
-            and CooldownTracker.get("gemini") is None
-        )
+        # Honor CHATBOT_PROVIDER_ORDER (default Groq -> OpenRouter -> Gemini).
+        # Only stream token-by-token from Gemini when Gemini is the FIRST
+        # configured, non-cooldown provider in the order — i.e. when Groq and
+        # OpenRouter are both unavailable. When Groq or OpenRouter is primary,
+        # delegate to the cascade (FallbackChatService.chat) so the priority
+        # order is respected and a failure/timeout cascades to the next
+        # provider. If every provider is unavailable, the cascade returns the
+        # localized "AI services are temporarily unavailable" canned reply.
+        order = list(getattr(
+            settings, "CHATBOT_PROVIDER_ORDER", ["groq", "openrouter", "gemini"]
+        ))
+        primary_slug = None
+        for _slug in order:
+            _pc = PROVIDER_REGISTRY.get(_slug)
+            if _pc and _pc.is_configured() and CooldownTracker.get(_slug) is None:
+                primary_slug = _slug
+                break
+        gemini_ready = (primary_slug == "gemini")
 
         yield _sse_event({
             "type": "start",

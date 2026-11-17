@@ -350,12 +350,13 @@ CHATBOT_SESSION_TTL = int(os.environ.get("CHATBOT_SESSION_TTL", "1800"))  # 30 m
 # and not-on-cooldown provider that returns a successful reply wins.
 # On a retryable failure (rate limit, quota, timeout, server error) the
 # provider is cooled down for CHATBOT_PROVIDER_COOLDOWN_SECONDS and the
-# next provider in the list is tried.
+# next provider in the list is tried, so a failure or timeout cascades
+# automatically. Default priority is Groq -> OpenRouter -> Gemini.
 CHATBOT_PROVIDER_ORDER = [
     slug.strip() for slug in os.environ.get(
-        "CHATBOT_PROVIDER_ORDER", "gemini,groq,openrouter"
+        "CHATBOT_PROVIDER_ORDER", "groq,openrouter,gemini"
     ).split(",") if slug.strip()
-] or ["gemini", "groq", "openrouter"]
+] or ["groq", "openrouter", "gemini"]
 # Cooldown TTL applied to a provider after a retryable failure.
 # Kept short (30s) so a transient blip doesn't block a provider for a
 # full minute — Render free-tier users get fast recovery.

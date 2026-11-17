@@ -307,13 +307,15 @@ class GeminiServiceFailureTests(TestCase):
         error.status_code = 503
         return error
 
-    def test_503_on_gemini_cascades_to_groq(self):
-        """A 503 from Gemini should cascade to the next configured provider.
+    def test_503_on_primary_cascades_to_next(self):
+        """A 503 from the first provider (Groq) cascades to the next
+        configured provider (OpenRouter) and cools the failing one down.
 
         The multi-provider fallback system intentionally does NOT retry
-        within Gemini on a 5xx error — it sets a cooldown and falls
-        through to the next provider. This test verifies that the
-        cascade hands the turn to Groq when Gemini returns a 503.
+        within a provider on a 5xx error — it sets a cooldown and falls
+        through to the next provider in CHATBOT_PROVIDER_ORDER (default
+        Groq -> OpenRouter -> Gemini). This test verifies the cascade
+        hands the turn to OpenRouter when Groq returns a 503.
         """
         from apps.common.services.ai_providers import (
             CooldownTracker, GeminiProvider, GroqProvider, OpenRouterProvider,
@@ -328,17 +330,17 @@ class GeminiServiceFailureTests(TestCase):
             patch.object(GroqProvider, "is_configured", classmethod(lambda cls: True)),
             patch.object(OpenRouterProvider, "is_configured", classmethod(lambda cls: True)),
             patch.object(
-                GeminiProvider, "chat",
+                GroqProvider, "chat",
                 classmethod(lambda cls, **kw: (_ for _ in ()).throw(
-                    ProviderServerError("503 from Gemini", status_code=503)
+                    ProviderServerError("503 from Groq", status_code=503)
                 )),
             ),
             patch.object(
-                GroqProvider, "chat",
+                OpenRouterProvider, "chat",
                 classmethod(lambda cls, **kw: ProviderResult(
-                    text="Recovered from Groq",
-                    provider="groq",
-                    model="llama-3.3-70b-versatile",
+                    text="Recovered from OpenRouter",
+                    provider="openrouter",
+                    model="openrouter/free",
                     latency_ms=80,
                 )),
             ),
@@ -348,21 +350,21 @@ class GeminiServiceFailureTests(TestCase):
                 user_message="What public features does this app offer?",
             )
 
-        self.assertEqual(reply, "Recovered from Groq")
+        self.assertEqual(reply, "Recovered from OpenRouter")
         last = GeminiService.get_last_fallback_result()
         self.assertIsNotNone(last)
-        self.assertEqual(last.provider, "groq")
-        # Gemini should now be on cooldown after the 503.
-        self.assertTrue(CooldownTracker.is_cooled_down("gemini"))
+        self.assertEqual(last.provider, "openrouter")
+        # Groq should now be on cooldown after the 503.
+        self.assertTrue(CooldownTracker.is_cooled_down("groq"))
         CooldownTracker.clear()
 
     def test_cascade_falls_through_to_openrouter(self):
-        """When Gemini AND Groq both fail, the cascade tries OpenRouter.
+        """When Groq fails, the cascade tries OpenRouter.
 
         This replaces the old in-Gemini MAX_TOKENS retry: instead of
         retrying the same provider with a larger budget, the cascade
-        tries the next provider, which serves a complete reply from a
-        different model.
+        tries the next provider in priority order, which serves a
+        complete reply from a different model.
         """
         from apps.common.services.ai_providers import (
             CooldownTracker, GeminiProvider, GroqProvider, OpenRouterProvider,
@@ -413,8 +415,8 @@ class GeminiServiceFailureTests(TestCase):
         This replaces the old in-Gemini MAX_TOKENS double-retry: instead
         of retrying Gemini twice with a larger budget and then returning
         an "incomplete" message, the cascade tries every provider once
-        and then returns the localized "assistant temporarily unavailable"
-        canned reply.
+        and then returns the localized "AI services temporarily
+        unavailable" canned reply.
         """
         from apps.common.services.ai_providers import (
             CooldownTracker, GeminiProvider, GroqProvider, OpenRouterProvider,
@@ -452,9 +454,10 @@ class GeminiServiceFailureTests(TestCase):
                 language="bn",
             )
 
-        # Bengali "assistant temporarily unavailable" canned reply is
+        # Bengali "AI services temporarily unavailable" canned reply is
         # returned — never a partial provider reply.
-        self.assertIn("সহকারীটি সাময়িকভাবে অনুপলব্ধ", reply)
+        self.assertIn("AI সেবাসমূহ সাময়িকভাবে অনুপলব্ধ", reply)
+        self.assertIn("পরে আবার চেষ্টা করুন", reply)
         last = GeminiService.get_last_fallback_result()
         self.assertEqual(last.provider, "canned")
         CooldownTracker.clear()
