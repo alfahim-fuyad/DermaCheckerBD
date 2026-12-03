@@ -70,6 +70,7 @@ INSTALLED_APPS = [
     "cloudinary",
     # 3rd-party
     "rest_framework",
+    "rest_framework.authtoken",
     "crispy_forms",
     "crispy_bootstrap5",
     "django_ratelimit",
@@ -232,6 +233,20 @@ CACHES = {
 # For local dev (single worker), this is acceptable. In production, switch CACHES
 # to Redis or Memcached. See README for production cache setup.
 SILENCED_SYSTEM_CHECKS = ["django_ratelimit.E003", "django_ratelimit.W001"]
+
+# --- Django REST Framework (mobile app API) ---
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        # SessionAuthentication keeps existing browser views working;
+        # TokenAuthentication is what the Flutter app uses.
+        "rest_framework.authentication.SessionAuthentication",
+        "rest_framework.authentication.TokenAuthentication",
+    ],
+    "DEFAULT_PERMISSION_CLASSES": [
+        "rest_framework.permissions.IsAuthenticated",
+    ],
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+}
 
 # --- Crispy ---
 CRISPY_ALLOWED_TEMPLATE_PACKS = "bootstrap5"
