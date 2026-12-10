@@ -35,7 +35,8 @@ displayed on its corresponding page.
 - `templates/education/index.html` — হোমপেজ টেমপ্লেট
 - `templates/education/detail.html` — ক্লাস ডিটেইল টেমপ্লেট
 - `templates/education/article.html` — নিবন্ধ টেমপ্লেট
-- `static/js/translations.js` — ক্লায়েন্ট-সাইড i18n অভিধান (UI স্ট্রিং)
+- `static/js/i18n/common.js` — ক্লায়েন্ট-সাইড i18n-এর শেয়ার্ড অংশ (UI স্ট্রিং)
+- `static/js/i18n/pages/<page>.js` — প্রতি পেজের নিজস্ব i18n অংশ (প্রতিটি টেমপ্লেট base.html-এর `{% block page_i18n %}` ব্লকে নিজের ফাইল লোড করে)
 
 ## গুরুত্বপূর্ণ নোট / Important Notes
 

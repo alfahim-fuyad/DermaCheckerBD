@@ -173,7 +173,7 @@ DermaCheckerBD-bengali-fixed/
 │
 ├── static/
 │   ├── css/                      # Modular per-app CSS
-│   ├── js/                       # main.js, chatbot.js, translations.js, etc.
+│   ├── js/                       # main.js, chatbot.js, i18n/ (common.js + per-page files), etc.
 │   ├── fonts/                    # NotoSansBengali for PDF rendering
 │   └── images/                   # Logo, class icons, scan demos
 │
@@ -619,10 +619,22 @@ The first request after sleep takes 30+ seconds. To prevent this:
 ## Bengali / English i18n
 
 The UI supports full Bengali (বাংলা) and English. A language toggle in
-the navbar switches between them. The i18n layer is client-side:
+the navbar switches between them. The i18n layer is client-side and
+split into one file per page, so each page only loads its own strings:
 
-- `static/js/translations.js` — Bengali dictionary keyed by translation
-  keys (e.g. `'nav.home'`, `'predict.subtitle'`).
+- `static/js/i18n/common.js` — shared/global strings used on every page
+  (navbar, features dropdown, footer, chatbot, aria labels, category and
+  class names, quality/server runtime messages, upload widget, chart
+  labels). Loaded by `base.html` on all pages.
+- `static/js/i18n/pages/<page>.js` — page-specific strings, one file per
+  page (e.g. `pages/home.js`, `pages/how-it-works.js`,
+  `pages/doctor-finder.js`). Each template loads only its own file via
+  the `{% block page_i18n %}` block in `base.html`. Shared prefixes
+  (navbar/footer/chatbot) stay in `common.js` — put a key in the page
+  file only when that page owns it.
+- Every i18n file self-merges into `window.DERMA_TRANSLATIONS` via
+  `Object.assign`, so load order does not matter and there are no
+  cross-file dependencies.
 - `static/js/main.js` — applies translations to elements with
   `data-i18n`, `data-i18n-ph`, `data-i18n-title`, `data-i18n-aria`
   attributes. Captures the original English text on first run so it can
@@ -631,9 +643,15 @@ the navbar switches between them. The i18n layer is client-side:
   translated via the `data-i18n-server` attribute. The
   `translateServerMessage()` function maps known English strings to
   translation keys. A new message is added by:
-  1. Adding the key + Bengali value to `translations.js`.
+  1. Adding the key + Bengali value to the relevant
+     `static/js/i18n/common.js` or `static/js/i18n/pages/<page>.js` file.
   2. Adding the English→key mapping in `translateServerMessage()` in
      `main.js`.
+
+To translate a new page: create `static/js/i18n/pages/<page>.js`
+(copy the small IIFE pattern from any existing page file), add its
+`data-i18n` keys, then load it from the template's
+`{% block page_i18n %}` block.
 
 The language preference is stored in a cookie (`derma_lang`).
 
