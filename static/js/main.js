@@ -437,9 +437,22 @@ function initializeLanguageToggle() {
       'No search performed yet.': 'docs.no_search',
       'Prediction could not be completed. Please try again later.': 'server.prediction_failed',
       'Please correct the errors below.': 'server.correct_errors',
+      // Forgot Password (6-digit e-mail OTP) flash messages.
+      'If that e-mail address is registered, a 6-digit code has been sent. It expires in 5 minutes.': 'pw.server.code_sent',
+      'A new 6-digit code has been sent. It expires in 5 minutes.': 'pw.server.code_resent',
+      "You've requested too many codes. Please try again in an hour.": 'pw.server.hourly_limit',
+      'That code is invalid or has expired. Please try again.': 'pw.server.invalid_code',
+      'Too many incorrect attempts. Please request a new code and try again.': 'pw.server.locked',
+      'Your password has been changed. Please sign in with the new password.': 'pw.server.password_changed',
+      "We couldn't send the e-mail right now. Please try again in a moment.": 'pw.server.send_failed',
+      'Your password-reset session has expired. Please start again.': 'pw.server.session_expired',
+      'Too many requests. Please wait a minute and try again.': 'pw.server.too_many_requests',
+      'Code verified. Please choose a new password.': 'pw.server.verified',
     };
     if (known[raw]) return window.DERMA.t(known[raw], raw);
-    var match = raw.match(/^Created lesion record ([A-Z0-9]+)\.$/);
+    var match = raw.match(/^Please wait (\d+) more seconds? before requesting a new code\.$/);
+    if (match) return window.DERMA.t('pw.server.wait', 'নতুন কোড চাওয়ার আগে {{n}} সেকেন্ড অপেক্ষা করুন।', { n: match[1] });
+    match = raw.match(/^Created lesion record ([A-Z0-9]+)\.$/);
     if (match) return window.DERMA.t('server.record_created', 'লেসন রেকর্ড {{id}} তৈরি হয়েছে।', { id: match[1] });
     match = raw.match(/^Too many files\. Max (\d+) images at once\.$/);
     if (match) return window.DERMA.t('server.too_many_files', 'একবারে সর্বোচ্চ {{max}}টি ছবি দেওয়া যাবে।', { max: match[1] });

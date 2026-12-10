@@ -26,10 +26,12 @@ by AL Fahim Fuad and his team.
 10. [API Endpoints](#api-endpoints)
 11. [Management Commands](#management-commands)
 12. [Deployment (Render)](#deployment-render)
-13. [Bengali / English i18n](#bengali--english-i18n)
-14. [Testing](#testing)
-15. [Troubleshooting](#troubleshooting)
-16. [Limitations](#limitations)
+13. [Google Sign-In (django-allauth)](#google-sign-in-django-allauth)
+14. [Forgot Password (Email OTP)](#forgot-password-email-otp)
+15. [Bengali / English i18n](#bengali--english-i18n)
+16. [Testing](#testing)
+17. [Troubleshooting](#troubleshooting)
+18. [Limitations](#limitations)
 
 ---
 
@@ -287,6 +289,20 @@ dashboard (production). See `.env.example` for the complete list.
 | --- | --- | --- |
 | `GEOAPIFY_API_KEY` | (empty) | Geoapify API key. Leave empty to disable search. |
 
+### Email (Gmail SMTP) & Password-Reset OTP
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `EMAIL_HOST_USER` | (empty) | Gmail address used to send OTP e-mails. Leave empty for local dev (mail prints to the console). |
+| `EMAIL_HOST_PASSWORD` | (empty) | 16-character Gmail **App Password** (NOT the normal Gmail password). |
+| `DEFAULT_FROM_EMAIL` | `EMAIL_HOST_USER` | Sender shown in the inbox. |
+| `EMAIL_HOST` / `EMAIL_PORT` / `EMAIL_USE_TLS` | `smtp.gmail.com` / `587` / `True` | SMTP overrides (Gmail defaults). |
+| `PASSWORD_RESET_OTP_TTL_SECONDS` | `300` | OTP lifetime (5 minutes), single-use. |
+| `PASSWORD_RESET_OTP_MAX_ATTEMPTS` | `5` | Wrong entries allowed per code, then it locks. |
+| `PASSWORD_RESET_RESEND_COOLDOWN_SECONDS` | `60` | Minimum gap between two codes. |
+| `PASSWORD_RESET_HOURLY_LIMIT` | `5` | Codes per e-mail per hour. |
+| `PASSWORD_RESET_IP_RATE_LIMIT` | `10/m` | Per-IP POST cap on the reset endpoints (django-ratelimit). |
+
 ### Render Free-Tier Optimizations
 
 Set these in the Render dashboard (NOT in `.env`):
@@ -474,6 +490,10 @@ deprecation warning if it detects retired model names.
 | `/accounts/logout/` | `logout` | Django logout |
 | `/accounts/profile/` | `account_profile` | Edit profile (login required) |
 | `/accounts/dashboard/` | `account_dashboard` | User dashboard (login required) |
+| `/accounts/forgot-password/` | `forgot_password` | Password reset step 1 — request a 6-digit OTP |
+| `/accounts/verify-otp/` | `verify_otp` | Password reset step 2 — enter the code (POST resend button) |
+| `/accounts/resend-otp/` | `resend_otp` | Password reset step 2b — send a fresh code (POST) |
+| `/accounts/reset-password/` | `reset_password` | Password reset step 3 — set the new password |
 
 ### Prediction
 
@@ -613,6 +633,174 @@ The first request after sleep takes 30+ seconds. To prevent this:
   ```
   python manage.py keep_chatbot_warm --url https://your-app.onrender.com/healthz/ --interval 600
   ```
+
+---
+
+## Google Sign-In (django-allauth)
+
+Users can sign in or sign up with Google (OAuth 2.0) alongside the
+existing username/password login. Password authentication is untouched;
+Google users are regular Django `User` rows (unusable password, same
+`PatientProfile`, prediction history and dashboard).
+
+### Behaviour
+
+| Scenario | What happens |
+| --- | --- |
+| New Google user | Account is created automatically (auto-signup), signed in immediately, username generated from the e-mail, profile name copied from the Google profile, password unusable. |
+| Google e-mail matches an existing local account | allauth's *e-mail authentication* logs the user into that existing account (no duplicate is created). This only happens when the provider marks the e-mail as **verified** — Google always does; an unverified e-mail is never auto-linked. |
+| Existing password login / signup | Unchanged (`/accounts/login/`, `/accounts/signup/`). |
+| Credentials not configured | The Google button is hidden automatically; the auth pages keep working. |
+
+### Google Cloud Console setup (one-time)
+
+1. Open <https://console.cloud.google.com/> → create (or select) a project.
+2. **APIs & Services → OAuth consent screen**:
+   - User type: *External*, fill in the app name (DermaCheckerBD) and a
+     support e-mail.
+   - Scopes: `openid`, `.../auth/userinfo.email`, `.../auth/userinfo.profile`
+     (the defaults shown are enough).
+   - While the consent screen is in *Testing* mode, add your testers; move it
+     to *In production* when you are ready for all users.
+3. **APIs & Services → Credentials → Create credentials → OAuth client ID**:
+   - Application type: **Web application**.
+   - **Authorized JavaScript origins**:
+     - `http://localhost:8000` (local development)
+   - **Authorized redirect URIs** (must match exactly):
+     - `http://localhost:8000/oauth/google/login/callback/`
+     - `https://YOUR-APP.onrender.com/oauth/google/login/callback/`
+       (your Render domain; add every domain you deploy on)
+4. Copy the **Client ID** and **Client secret** into environment variables
+   (never commit them):
+
+   ```bash
+   # local .env
+   GOOGLE_CLIENT_ID=xxxxxxxx.apps.googleusercontent.com
+   GOOGLE_CLIENT_SECRET=GOCSPX-xxxxxxxxxxxxxxxx
+   ```
+
+### Render deployment
+
+1. Add `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` to the Render
+   dashboard (**Environment → Environment Variables**) — the bundled
+   `render.yaml` already declares both keys.
+2. Make sure the redirect URI from step 3 above matches your Render
+   domain exactly, including the trailing slash.
+3. Deploy: `django-allauth` ships its own migrations and the start
+   command already runs `python manage.py migrate --noinput`, so the
+   `socialaccount` tables are created on NeonDB automatically.
+
+### Implementation notes
+
+- allauth is mounted at `/oauth/` (only the provider + socialaccount
+  error/signup endpoints — the `/accounts/` prefix keeps belonging to the
+  `accounts` app). The callback URL is
+  `/oauth/google/login/callback/`.
+- Credentials are read from `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`
+  env vars in `dermacheckerbd/settings.py`; no `SocialApp` database row
+  is needed.
+- `apps/accounts/adapters.py` (`DermaSocialAccountAdapter`) copies the
+  Google profile name onto `first_name`/`last_name` and creates the
+  `PatientProfile` row on first sign-up.
+- The branded cancel/error pages live in
+  `templates/socialaccount/` and extend `base.html`.
+- Tests: `python manage.py test tests.test_google_oauth` (button
+  rendering, password-login regression, mocked OAuth signup, e-mail
+  linking, unverified-e-mail rejection, cancelled consent).
+
+---
+
+## Forgot Password (Email OTP)
+
+Users who forgot their password get a 6-digit one-time code by e-mail
+(free Gmail SMTP) and set a new password in three steps. The existing
+username/password login, Google Sign-In, branding and responsive UI are
+untouched — the new pages reuse the same `auth-card` design and are
+fully bilingual (EN/বাংলা).
+
+### Flow
+
+| Step | URL | What happens |
+| --- | --- | --- |
+| 1 | `/accounts/forgot-password/` | "Forgot password?" link on the login page. Submitting the e-mail sends a code **if** the address belongs to an account. Unknown addresses get the identical response (no account enumeration). |
+| 2 | `/accounts/verify-otp/` | Enter the 6-digit code. Shows only a masked address (`p***@gmail.com`). Resend button with a visible 60 s countdown. |
+| 3 | `/accounts/reset-password/` | Set + confirm the new password (Django's `SetPasswordForm`, so password validators apply). A confirmation e-mail is sent; all codes for the address are deleted. |
+
+### Security properties
+
+- Codes are generated with `secrets` (crypto-secure, 000000–999999) and
+  **only a keyed HMAC-SHA256 is stored** (`PasswordResetOTP.code_hash`) —
+  a database leak never reveals a usable code.
+- Each code **expires after 5 minutes** and is **single-use**.
+- Brute force is throttled on three levels: max **5 wrong entries per
+  code** (then it locks), **60 s resend cooldown + 5 codes per e-mail
+  per hour**, and a **per-IP** rate limit (10 POST requests/min) on all
+  three endpoints via django-ratelimit.
+- The flow state lives in a **signed session token**
+  (`django.core.signing.TimestampSigner`) — the reset step is unreachable
+  without a verified OTP and expires after 10 minutes.
+- Issuing a new code deletes the address's previous unused codes, so only
+  the newest code can ever verify.
+- After a successful reset the visitor's session key is recycled and a
+  "password was changed" notice is e-mailed to the owner.
+
+### Gmail App Password setup (one-time)
+
+1. Pick (or create) the Gmail account that will send the e-mails, e.g.
+   `dermacheckerbd.noreply@gmail.com`.
+2. Enable **2-Step Verification**:
+   <https://myaccount.google.com/security> → *2-Step Verification* → ON.
+3. Create an **App Password** (16 characters):
+   <https://myaccount.google.com/apppasswords> → name it e.g.
+   "DermaCheckerBD" → *Create*. Copy the 16-character password
+   (`abcd efgh ijkl mnop`) — you will not see it again.
+4. Set the environment variables (local `.env`):
+
+   ```bash
+   EMAIL_HOST_USER=dermacheckerbd.noreply@gmail.com
+   EMAIL_HOST_PASSWORD=abcdefghijklmnop   # the App Password, no spaces
+   # DEFAULT_FROM_EMAIL=DermaCheckerBD <dermacheckerbd.noreply@gmail.com>
+   ```
+
+   With both blank (local dev default) e-mails are printed to the
+   `runserver` console instead of being sent, so the whole flow is
+   testable without credentials.
+
+### Render deployment
+
+1. Add the environment variables in the Render dashboard
+   (**Environment → Environment Variables**); the bundled `render.yaml`
+   already declares both keys:
+
+   ```
+   EMAIL_HOST_USER=dermacheckerbd.noreply@gmail.com
+   EMAIL_HOST_PASSWORD=abcdefghijklmnop   # 16-char Gmail App Password
+   # DEFAULT_FROM_EMAIL=DermaCheckerBD <dermacheckerbd.noreply@gmail.com>
+   ```
+
+2. Deploy. The `PasswordResetOTP` table is created automatically by the
+   `migrate --noinput` in the start command (works with NeonDB
+   PostgreSQL out of the box).
+3. Gmail free-tier sending limits are generous for a password-reset use
+   case (~100–150 recipients/day); the per-e-mail hourly cap keeps the
+   site well below it.
+
+### Implementation notes
+
+- All OTP logic lives in `apps/accounts/otp.py` (issue / verify /
+  invalidate + e-mail rendering); the views only orchestrate.
+- The OTP row model is `PasswordResetOTP` (`apps/accounts/models.py`,
+  migration `0002_passwordresetotp`); stale rows (>24 h) are pruned on
+  every new request.
+- Flash messages and inline errors are translated through the same
+  i18n mechanism as the rest of the site (`pw.server.*` keys in
+  `static/js/i18n/common.js`, page texts in
+  `static/js/i18n/pages/password-reset.js`).
+- Tests: `python manage.py test tests.test_password_reset_otp`
+  (23 tests: link rendering, hashed storage, enumeration safety,
+  expiry / single-use / lockout, resend throttle, hourly cap, IP rate
+  limit, signed-token protection, full happy path + sign-in with the
+  new password).
 
 ---
 

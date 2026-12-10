@@ -74,6 +74,11 @@ INSTALLED_APPS = [
     "crispy_forms",
     "crispy_bootstrap5",
     "django_ratelimit",
+    # Google Sign-In (django-allauth, OAuth 2.0 social login)
+    "allauth",
+    "allauth.account",
+    "allauth.socialaccount",
+    "allauth.socialaccount.providers.google",
     # Local apps
     "apps.common",
     "apps.core",
@@ -98,6 +103,8 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    # Required by django-allauth 65+ (Google Sign-In).
+    "allauth.account.middleware.AccountMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -180,6 +187,122 @@ else:
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "core:home"
 LOGOUT_REDIRECT_URL = "core:home"
+
+# --- Google Sign-In (django-allauth) ---
+# ModelBackend keeps the existing username/password login; allauth's backend
+# adds Google OAuth 2.0 on top of it (both remain active).
+AUTHENTICATION_BACKENDS = [
+    "django.contrib.auth.backends.ModelBackend",
+    "allauth.account.auth_backends.AuthenticationBackend",
+]
+
+# Credentials come from environment variables (set in .env locally and in the
+# Render dashboard in production). With settings-based provider config no
+# SocialApp database row is required. Leave both blank to disable the Google
+# button entirely (the templates hide it via the google_oauth_enabled flag).
+_GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+_GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+# Templates hide the Google button when credentials are not configured,
+# so the login/signup pages never show a broken button.
+GOOGLE_OAUTH_ENABLED = bool(_GOOGLE_CLIENT_ID and _GOOGLE_CLIENT_SECRET)
+SOCIALACCOUNT_PROVIDERS = {
+    "google": {
+        # Classic OAuth 2.0 flow (works with any Google Cloud project; does not
+        # require the Google Identity Services / OIDC "native" flow).
+        "FLOWS": ["oauth2"],
+        "APPS": [
+            {
+                "client_id": _GOOGLE_CLIENT_ID,
+                "secret": _GOOGLE_CLIENT_SECRET,
+                "settings": {
+                    "scope": ["openid", "email", "profile"],
+                    "auth_params": {"access_type": "online"},
+                },
+            }
+        ],
+    }
+}
+
+# New Google users get an account automatically; their password stays unusable
+# (they can only sign in with Google unless they set a password later).
+SOCIALACCOUNT_AUTO_SIGNUP = True
+SOCIALACCOUNT_STORE_TOKENS = False
+# allauth 65+ defaults this to False, which renders an extra "Sign In"
+# confirmation page before redirecting to Google. The UI uses a direct
+# anchor button, so the click should go straight to Google's consent screen.
+SOCIALACCOUNT_LOGIN_ON_GET = True
+
+# Auto-link a Google login to an existing local account when the e-mail
+# matches, so no duplicate account is created. This is safe for Google because
+# Google verifies e-mail ownership; allauth only links when the provider marks
+# the e-mail as verified (an unverified e-mail never links).
+SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
+SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_LINK = True
+
+# The existing password signup does not send e-mail verification, so keep the
+# same behaviour for Google sign-ups (no e-mail is sent; login is immediate).
+ACCOUNT_EMAIL_VERIFICATION = "none"
+# allauth 65+ replacement for the deprecated ACCOUNT_EMAIL_REQUIRED: the
+# social account always stores the Google e-mail; the project's own signup
+# view is unaffected (it uses Django's UserCreationForm, not allauth forms).
+ACCOUNT_SIGNUP_FIELDS = ["email*", "username*"]
+
+# After Google signs the user in / signs them up, land on the same page as a
+# password login (dashboard behaviour unchanged).
+ACCOUNT_LOGIN_REDIRECT_URL = LOGIN_REDIRECT_URL
+ACCOUNT_LOGOUT_REDIRECT_URL = LOGOUT_REDIRECT_URL
+
+# Custom adapter: copies the Google profile name onto the user and creates the
+# PatientProfile row on first sign-up so every downstream feature (profile,
+# doctors panel, PDF reports) sees the same shape of account as email signup.
+SOCIALACCOUNT_ADAPTER = "apps.accounts.adapters.DermaSocialAccountAdapter"
+
+# --- Email (Gmail SMTP — used for the Forgot Password 6-digit OTP) ---
+# Free Gmail SMTP: set EMAIL_HOST_USER to a Gmail address and
+# EMAIL_HOST_PASSWORD to a 16-character App Password (NOT the normal Gmail
+# password). See README "Forgot Password (Email OTP)" for the walkthrough.
+# With both blank (local dev default) e-mails are printed to the runserver
+# console instead, so the whole OTP flow is testable without credentials.
+_EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "").strip()
+_EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "").strip()
+EMAIL_BACKEND = os.environ.get(
+    "EMAIL_BACKEND",
+    "django.core.mail.backends.smtp.EmailBackend"
+    if (_EMAIL_HOST_USER and _EMAIL_HOST_PASSWORD)
+    else "django.core.mail.backends.console.EmailBackend",
+)
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "smtp.gmail.com")
+EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "True").lower() in ("1", "true", "yes")
+EMAIL_USE_SSL = os.environ.get("EMAIL_USE_SSL", "False").lower() in ("1", "true", "yes")
+EMAIL_HOST_USER = _EMAIL_HOST_USER
+EMAIL_HOST_PASSWORD = _EMAIL_HOST_PASSWORD
+# Seconds before an SMTP connection is abandoned (Render free tier: keep short).
+EMAIL_TIMEOUT = int(os.environ.get("EMAIL_TIMEOUT", "15"))
+DEFAULT_FROM_EMAIL = (
+    os.environ.get("DEFAULT_FROM_EMAIL", "").strip()
+    or _EMAIL_HOST_USER
+    or "DermaCheckerBD <no-reply@dermacheckerbd.local>"
+)
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
+
+# --- Forgot Password (email OTP) tunables ---
+PASSWORD_RESET_OTP_TTL_SECONDS = int(os.environ.get("PASSWORD_RESET_OTP_TTL_SECONDS", "300"))  # 5 minutes
+PASSWORD_RESET_OTP_MAX_ATTEMPTS = int(os.environ.get("PASSWORD_RESET_OTP_MAX_ATTEMPTS", "5"))  # wrong tries per code
+PASSWORD_RESET_RESEND_COOLDOWN_SECONDS = int(os.environ.get("PASSWORD_RESET_RESEND_COOLDOWN_SECONDS", "60"))
+PASSWORD_RESET_HOURLY_LIMIT = int(os.environ.get("PASSWORD_RESET_HOURLY_LIMIT", "5"))  # codes per email per hour
+# Per-IP cap on the reset endpoints (django-ratelimit syntax).
+PASSWORD_RESET_IP_RATE_LIMIT = os.environ.get("PASSWORD_RESET_IP_RATE_LIMIT", "10/m")
+# How long after a verified OTP the user may still submit the new password.
+PASSWORD_RESET_VERIFIED_TTL_SECONDS = int(os.environ.get("PASSWORD_RESET_VERIFIED_TTL_SECONDS", "600"))
+
+# Resolve the visitor IP from X-Forwarded-For (added by Render's proxy) so
+# per-IP rate limits apply per visitor, not per proxy. Safe behind any proxy
+# that appends to the header; env-overridable (unset to use REMOTE_ADDR).
+RATELIMIT_IP_META_KEY = os.environ.get(
+    "RATELIMIT_IP_META_KEY", "apps.accounts.otp.client_ip"
+)
+
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",

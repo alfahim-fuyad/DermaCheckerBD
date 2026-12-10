@@ -61,3 +61,67 @@
 }
 .auth-card .password-toggle[aria-pressed="true"] .toggle-icon-eye { display: none; }
 .auth-card .password-toggle[aria-pressed="false"] .toggle-icon-eye-off { display: none; }
+
+/* --- Google Sign-In (OAuth) button + divider --- */
+.auth-card .btn-google {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  width: 100%;
+  min-height: 2.9rem;
+  padding: 0.55rem 1rem;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: #1f2937;
+  font-weight: 600;
+  font-size: 0.95rem;
+  text-decoration: none;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+  transition: box-shadow var(--transition), background var(--transition),
+    border-color var(--transition);
+}
+.auth-card .btn-google:hover,
+.auth-card .btn-google:focus-visible {
+  background: #f8fafc;
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+  outline: none;
+}
+.auth-card .btn-google:active {
+  background: #f1f5f9;
+}
+.auth-card .btn-google .g-logo {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+}
+.auth-card .auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1rem 0;
+  color: var(--text-muted);
+  font-size: 0.8rem;
+}
+.auth-card .auth-divider::before,
+.auth-card .auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+/* --- Forgot Password (6-digit OTP) input --- */
+.auth-card .otp-input {
+  display: block;
+  margin: 0 auto;
+  max-width: 240px;
+  font-size: 1.9rem;
+  font-weight: 700;
+  letter-spacing: 0.55em;
+  text-indent: 0.55em; /* visually balance the trailing letter-spacing */
+  text-align: center;
+  padding: 0.55rem 0.4rem;
+}

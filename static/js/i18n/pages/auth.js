@@ -15,12 +15,18 @@
   Object.assign(window.DERMA_TRANSLATIONS.bn, {
     // auth.create_account
     "auth.create_account": "অ্যাকাউন্ট তৈরি করুন",
+    // auth.forgot_password
+    "auth.forgot_password": "পাসওয়ার্ড ভুলে গেছেন?",
+    // auth.google_sign_in
+    "auth.google_sign_in": "Google দিয়ে চালিয়ে যান",
     // auth.have_account
     "auth.have_account": "ইতিমধ্যে অ্যাকাউন্ট আছে?",
     // auth.new_account
     "auth.new_account": "নতুন অ্যাকাউন্ট",
     // auth.no_account
     "auth.no_account": "অ্যাকাউন্ট নেই?",
+    // auth.or_email
+    "auth.or_email": "অথবা ইমেইল দিয়ে চালিয়ে যান",
     // auth.sign_in
     "auth.sign_in": "সাইন ইন",
     // auth.sign_in_sub

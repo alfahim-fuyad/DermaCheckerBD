@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Verify code · DermaCheckerBD{% endblock %}
+
+{% block content %}
+<div class="auth-card">
+  <span class="app-badge mb-3"><i data-lucide="shield-check" style="width:14px;height:14px;"></i> <span data-i18n="pw.verify_badge">Security check</span></span>
+  <h1 data-i18n="pw.verify_title">Enter the 6-digit code</h1>
+  <p class="auth-sub">
+    <span data-i18n="pw.verify_sub">We e-mailed a code to</span>
+    <strong>{{ masked_email }}</strong>.
+    <span data-i18n="pw.verify_expiry">It expires in 5 minutes and can be used only once.</span>
+  </p>
+
+  <form method="post" autocomplete="off">
+    {% csrf_token %}
+    <label class="form-label" for="{{ form.code.id_for_label }}" data-i18n="pw.verify_code_label">6-digit code</label>
+    {{ form.code }}
+    {% for error in form.non_field_errors %}<div class="text-danger small mt-2" data-i18n-server>{{ error }}</div>{% endfor %}
+    {% for error in form.code.errors %}<div class="text-danger small mt-2" data-i18n-server>{{ error }}</div>{% endfor %}
+    <p class="helptext mt-1 text-center" id="otp-help" data-i18n="pw.verify_help">Didn't get it? Use the resend button below.</p>
+    <button type="submit" class="btn app-btn-primary w-100 mt-3" data-i18n="pw.verify_confirm">Verify code</button>
+  </form>
+
+  <form method="post" action="{% url 'resend_otp' %}" class="mt-2" id="resend-form">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-outline-secondary w-100" id="resend-btn"
+            data-resend-wait="{{ resend_wait|default:0 }}"
+            data-i18n="pw.resend">Resend code</button>
+  </form>
+
+  <hr class="my-4">
+  <p class="text-center mb-0 text-muted small">
+    <a href="{% url 'login' %}"><i data-lucide="arrow-left" style="width:14px;height:14px;vertical-align:-2px;"></i> <span data-i18n="pw.back_to_sign_in">Back to sign in</span></a>
+  </p>
+</div>
+{% endblock %}
+
+{% block page_i18n %}
+  <script src="{% static 'js/i18n/pages/password-reset.js' %}" defer></script>
+{% endblock %}
+
+{% block extra_scripts %}
+  <script>
+    // Resend-button cooldown: purely cosmetic (the server enforces the real
+    // 60-second cooldown and re-renders this page with an updated value).
+    document.addEventListener('DOMContentLoaded', function () {
+      var btn = document.getElementById('resend-btn');
+      var form = document.getElementById('resend-form');
+      if (!btn || !form) return;
+      var remaining = parseInt(btn.getAttribute('data-resend-wait') || '0', 10);
+      if (remaining <= 0) return;
+      // NB: the English fallback is built in JS — a literal {{s}} here would
+      // be swallowed by Django's template engine before reaching the browser.
+      // The Bengali dictionary value in password-reset.js does use {{s}}.
+      function label(n) {
+        return window.DERMA
+          ? window.DERMA.t('pw.resend_wait', 'Resend in ' + n + 's', { s: n })
+          : ('Resend in ' + n + 's');
+      }
+      function restore() {
+        // Translate at restore time (applyTranslations may run after this
+        // script registered its DOMContentLoaded handler).
+        return window.DERMA ? window.DERMA.t('pw.resend', 'Resend code') : 'Resend code';
+      }
+      btn.disabled = true;
+      btn.textContent = label(remaining);
+      var tick = setInterval(function () {
+        remaining -= 1;
+        if (remaining <= 0) {
+          clearInterval(tick);
+          btn.disabled = false;
+          btn.textContent = restore();
+          return;
+        }
+        btn.textContent = label(remaining);
+      }, 1000);
+    });
+  </script>
+{% endblock %}

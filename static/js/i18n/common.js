@@ -339,6 +339,28 @@
     "result.professional_review_body": "পরীক্ষামূলক মডেলটি একটি উদ্বেগজনক শ্রেণি দেখিয়েছে। এটি রোগ নির্ণয় নয়; যোগ্য চর্মরোগ বিশেষজ্ঞের মূল্যায়ন নিন।",
     // result.professional_review_title
     "result.professional_review_title": "বিশেষজ্ঞের মূল্যায়ন নিন",
+    // pw.server.code_sent (Forgot Password — flash message)
+    "pw.server.code_sent": "ইমেইলটি যদি নিবন্ধিত থাকে, তাহলে একটি ৬-ডিজিটের কোড পাঠানো হয়েছে। এটি ৫ মিনিট পরে মেয়াদোত্তীর্ণ হবে।",
+    // pw.server.code_resent
+    "pw.server.code_resent": "নতুন একটি ৬-ডিজিটের কোড পাঠানো হয়েছে। এটি ৫ মিনিট পরে মেয়াদোত্তীর্ণ হবে।",
+    // pw.server.hourly_limit
+    "pw.server.hourly_limit": "আপনি অনেকবার কোড চেয়েছেন। এক ঘণ্টা পরে আবার চেষ্টা করুন।",
+    // pw.server.invalid_code
+    "pw.server.invalid_code": "কোডটি সঠিক নয় অথবা মেয়াদোত্তীর্ণ হয়েছে। আবার চেষ্টা করুন।",
+    // pw.server.locked
+    "pw.server.locked": "অনেকবার ভুল হয়েছে। অনুগ্রহ করে নতুন কোড নিয়ে আবার চেষ্টা করুন।",
+    // pw.server.password_changed
+    "pw.server.password_changed": "আপনার পাসওয়ার্ড পরিবর্তন হয়েছে। অনুগ্রহ করে নতুন পাসওয়ার্ড দিয়ে সাইন ইন করুন।",
+    // pw.server.send_failed
+    "pw.server.send_failed": "এখন ইমেইল পাঠানো যায়নি। কিছুক্ষণ পরে আবার চেষ্টা করুন।",
+    // pw.server.session_expired
+    "pw.server.session_expired": "আপনার পাসওয়ার্ড রিসেট সেশনের মেয়াদ শেষ হয়েছে। অনুগ্রহ করে আবার শুরু করুন।",
+    // pw.server.too_many_requests
+    "pw.server.too_many_requests": "অনেকবার অনুরোধ করা হয়েছে। এক মিনিট অপেক্ষা করে আবার চেষ্টা করুন।",
+    // pw.server.verified
+    "pw.server.verified": "কোড যাচাই হয়েছে। অনুগ্রহ করে একটি নতুন পাসওয়ার্ড দিন।",
+    // pw.server.wait (dynamic: "Please wait N more second(s) before requesting a new code.")
+    "pw.server.wait": "নতুন কোড চাওয়ার আগে {{n}} সেকেন্ড অপেক্ষা করুন।",
     // server.avoid_screenshot
     "server.avoid_screenshot": "স্ক্রিনশট, ডায়াগ্রাম বা ত্বক নয়—এমন বস্তুর ছবি এড়িয়ে চলুন।",
     // server.clear_closeup

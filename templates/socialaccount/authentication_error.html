@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Sign-in issue · DermaCheckerBD{% endblock %}
+
+{% block content %}
+<div class="auth-card">
+  <span class="app-badge mb-3"><i data-lucide="shield-alert" style="width:14px;height:14px;"></i> <span>Google Sign-In</span></span>
+  <h1>Sign-in could not be completed</h1>
+  <p class="auth-sub">
+    The Google sign-in flow was cancelled or could not be completed.
+    You can try again, or continue with your username and password.
+  </p>
+
+  {% if messages %}
+    {% for m in messages %}
+      <div class="alert alert-warning" role="alert">{{ m }}</div>
+    {% endfor %}
+  {% endif %}
+
+  <div class="d-flex flex-column gap-2">
+    <a class="btn app-btn-primary w-100" href="{% url 'login' %}">Try again</a>
+    <a class="btn app-btn-outline w-100" href="{% url 'core:home' %}">Back to homepage</a>
+  </div>
+</div>
+{% endblock %}

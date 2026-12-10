@@ -1,19 +1,27 @@
-"""User account views: signup, login (use Django's built-in), profile, dashboard."""
+"""User account views: signup, login (use Django's built-in), profile,
+dashboard, and the Forgot Password flow (6-digit e-mail OTP)."""
 from collections import Counter
 from datetime import timedelta
 
 from django import forms
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.forms import UserCreationForm
+from django.contrib.auth.forms import SetPasswordForm, UserCreationForm
+from django.core import signing
+from django.core.validators import RegexValidator
 from django.db.models import Count
 from django.shortcuts import redirect, render
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods
+from django_ratelimit.decorators import ratelimit
 
 from apps.common.services.prediction import PredictionService
-from apps.accounts.models import PatientProfile
+from apps.accounts import otp as otp_service
+from apps.accounts.models import PatientProfile, PasswordResetOTP
 from apps.predictor.models import PredictionRecord
 from apps.tracker.models import LesionRecord
 
@@ -64,6 +72,44 @@ class ProfileForm(forms.ModelForm):
         return user
 
 
+class ForgotPasswordForm(forms.Form):
+    """Step 1 of the password reset: just the account e-mail."""
+
+    email = forms.EmailField(
+        label="Email address",
+        max_length=254,
+        widget=forms.EmailInput(attrs={
+            "class": "form-control",
+            "autocomplete": "email",
+            "autofocus": True,
+            "placeholder": "you@example.com",
+        }),
+    )
+
+
+class OTPForm(forms.Form):
+    """Step 2 of the password reset: the 6-digit code from the e-mail."""
+
+    code = forms.CharField(
+        label="6-digit code",
+        min_length=6,
+        max_length=6,
+        validators=[RegexValidator(
+            r"^\d{6}$",
+            "Enter the 6-digit code from the e-mail.",
+        )],
+        widget=forms.TextInput(attrs={
+            "class": "form-control otp-input",
+            "inputmode": "numeric",
+            "autocomplete": "one-time-code",
+            "autofocus": True,
+            "maxlength": 6,
+            "pattern": "[0-9]*",
+            "aria-describedby": "otp-help",
+        }),
+    )
+
+
 class PatientProfileForm(forms.ModelForm):
     """Patient contact and demographic details."""
 
@@ -92,7 +138,10 @@ def signup_view(request):
         form = SignupForm(request.POST)
         if form.is_valid():
             user = form.save()
-            login(request, user)
+            # Multiple auth backends are configured (Django's ModelBackend +
+            # allauth's for Google Sign-In), so login() needs the explicit
+            # backend for this locally-created account.
+            login(request, user, backend="django.contrib.auth.backends.ModelBackend")
             return redirect("core:home")
     else:
         form = SignupForm()
@@ -261,3 +310,254 @@ def dashboard_view(request):
         "quick_actions": quick_actions,
     }
     return render(request, "registration/dashboard.html", ctx)
+
+
+# ---------------------------------------------------------------------------
+# Forgot Password (6-digit e-mail OTP)
+#
+# Three steps carried by a signed session token (django.core.signing):
+#   1. forgot_password — submit the e-mail, a code is sent (5 min, single use)
+#   2. verify_otp      — enter the code (+ resend button, 60 s cooldown)
+#   3. reset_password  — set the new password (only after a verified code)
+#
+# Every response is identical whether or not the e-mail belongs to an
+# account, so the flow cannot reveal registered addresses. The OTP details
+# live in apps/accounts/otp.py and the PasswordResetOTP model.
+# ---------------------------------------------------------------------------
+
+_RESET_SALT = "derma.pwreset"          # domain-separated signer for reset tokens
+_STAGE_REQUEST = "request"              # token stage: e-mail submitted, awaiting OTP
+_STAGE_VERIFIED = "verified"            # token stage: OTP verified, may set password
+_REQUEST_TOKEN_MAX_AGE = 1800           # 30 min to finish the whole request stage
+
+
+def _make_reset_token(email, stage):
+    """Signed, timestamped session value binding the flow to one e-mail."""
+    return signing.TimestampSigner(salt=_RESET_SALT).sign_object(
+        {"email": email, "stage": stage}
+    )
+
+
+def _read_reset_token(token, stage, max_age):
+    """Return the e-mail inside *token* if valid for *stage*, else None."""
+    try:
+        data = signing.TimestampSigner(salt=_RESET_SALT).unsign_object(
+            token, max_age=max_age
+        )
+    except (signing.BadSignature, signing.SignatureExpired):
+        return None
+    if not isinstance(data, dict) or data.get("stage") != stage:
+        return None
+    return str(data.get("email") or "")
+
+
+def _pwreset_session_email(request, stage):
+    token = request.session.get("pwreset_token")
+    if not token:
+        return None
+    return _read_reset_token(token, stage, _REQUEST_TOKEN_MAX_AGE)
+
+
+def _remaining_cooldown(email):
+    """Seconds left before another code may be requested (0 = allowed)."""
+    latest = (
+        PasswordResetOTP.objects.filter(email__iexact=email)
+        .order_by("-created_at")
+        .first()
+    )
+    if latest is None:
+        return 0
+    elapsed = (timezone.now() - latest.created_at).total_seconds()
+    return max(0, int(settings.PASSWORD_RESET_RESEND_COOLDOWN_SECONDS - elapsed) + 1)
+
+
+def _is_ip_limited(request):
+    """True when django-ratelimit flagged this request (block=False)."""
+    return bool(getattr(request, "limited", False))
+
+
+@never_cache
+@ratelimit(key="ip", rate=settings.PASSWORD_RESET_IP_RATE_LIMIT, method="POST", block=False)
+@require_http_methods(["GET", "POST"])
+def forgot_password_view(request):
+    """Step 1 — ask for the account e-mail and send a 6-digit OTP."""
+    if request.user.is_authenticated:
+        return redirect("core:home")
+    if request.method == "POST":
+        if _is_ip_limited(request):
+            form = ForgotPasswordForm(request.POST)
+            form.add_error(
+                None, "Too many requests. Please wait a minute and try again."
+            )
+            return render(
+                request,
+                "registration/forgot_password.html",
+                {"form": form},
+                status=429,
+            )
+        form = ForgotPasswordForm(request.POST)
+        if form.is_valid():
+            email = form.cleaned_data["email"].strip()
+            user = otp_service.find_user_by_email(email)
+            if user is not None and (user.email or "").strip():
+                ok, _wait, error_message = otp_service.issue_otp(user, request)
+                if not ok:
+                    form.add_error(None, error_message)
+                    return render(
+                        request,
+                        "registration/forgot_password.html",
+                        {"form": form},
+                        status=429 if "Too many" in error_message else 200,
+                    )
+            # Identical response for unknown addresses — no enumeration.
+            request.session["pwreset_token"] = _make_reset_token(
+                email, _STAGE_REQUEST
+            )
+            messages.success(
+                request,
+                "If that e-mail address is registered, a 6-digit code has "
+                "been sent. It expires in 5 minutes.",
+            )
+            return redirect("verify_otp")
+    else:
+        form = ForgotPasswordForm()
+    return render(request, "registration/forgot_password.html", {"form": form})
+
+
+@never_cache
+@ratelimit(key="ip", rate=settings.PASSWORD_RESET_IP_RATE_LIMIT, method="POST", block=False)
+@require_http_methods(["GET", "POST"])
+def verify_otp_view(request):
+    """Step 2 — enter the 6-digit code (5 min validity, single use)."""
+    if request.user.is_authenticated:
+        return redirect("core:home")
+    email = _pwreset_session_email(request, _STAGE_REQUEST)
+    if not email:
+        messages.info(
+            request,
+            "Your password-reset session has expired. Please start again.",
+        )
+        return redirect("forgot_password")
+    masked_email = otp_service.mask_email(email)
+    if request.method == "POST":
+        if _is_ip_limited(request):
+            form = OTPForm()
+            form.add_error(
+                None, "Too many requests. Please wait a minute and try again."
+            )
+            return render(
+                request,
+                "registration/verify_otp.html",
+                {"form": form, "masked_email": masked_email},
+                status=429,
+            )
+        form = OTPForm(request.POST)
+        if form.is_valid():
+            result = otp_service.verify_otp(email, form.cleaned_data["code"])
+            if result == otp_service.RESULT_OK:
+                request.session["pwreset_token"] = _make_reset_token(
+                    email, _STAGE_VERIFIED
+                )
+                messages.success(
+                    request, "Code verified. Please choose a new password."
+                )
+                return redirect("reset_password")
+            if result == otp_service.RESULT_LOCKED:
+                form.add_error(
+                    None,
+                    "Too many incorrect attempts. Please request a new code "
+                    "and try again.",
+                )
+            else:
+                form.add_error(
+                    None,
+                    "That code is invalid or has expired. Please try again.",
+                )
+    else:
+        form = OTPForm()
+    return render(
+        request,
+        "registration/verify_otp.html",
+        {
+            "form": form,
+            "masked_email": masked_email,
+            "resend_wait": _remaining_cooldown(email),
+        },
+    )
+
+
+@never_cache
+@ratelimit(key="ip", rate=settings.PASSWORD_RESET_IP_RATE_LIMIT, method="POST", block=False)
+@require_http_methods(["POST"])
+def resend_otp_view(request):
+    """Step 2b — send a fresh code (60 s cooldown, hourly cap still apply)."""
+    if request.user.is_authenticated:
+        return redirect("core:home")
+    email = _pwreset_session_email(request, _STAGE_REQUEST)
+    if not email:
+        messages.info(
+            request,
+            "Your password-reset session has expired. Please start again.",
+        )
+        return redirect("forgot_password")
+    if _is_ip_limited(request):
+        messages.error(
+            request, "Too many requests. Please wait a minute and try again."
+        )
+        return redirect("verify_otp")
+    user = otp_service.find_user_by_email(email)
+    if user is not None and (user.email or "").strip():
+        ok, _wait, error_message = otp_service.issue_otp(user, request)
+        if not ok:
+            messages.error(request, error_message)
+            return redirect("verify_otp")
+    # Same response for unknown addresses — no enumeration.
+    messages.success(
+        request,
+        "A new 6-digit code has been sent. It expires in 5 minutes.",
+    )
+    return redirect("verify_otp")
+
+
+@never_cache
+@sensitive_post_parameters()
+@require_http_methods(["GET", "POST"])
+def reset_password_view(request):
+    """Step 3 — set the new password (reachable only after a verified OTP)."""
+    if request.user.is_authenticated:
+        return redirect("core:home")
+    token = request.session.get("pwreset_token")
+    email = (
+        _read_reset_token(
+            token, _STAGE_VERIFIED, settings.PASSWORD_RESET_VERIFIED_TTL_SECONDS
+        )
+        if token
+        else None
+    )
+    if not email:
+        messages.info(
+            request,
+            "Your password-reset session has expired. Please start again.",
+        )
+        return redirect("forgot_password")
+    user = otp_service.find_user_by_email(email)
+    if user is None:  # the account disappeared mid-flow
+        request.session.pop("pwreset_token", None)
+        return redirect("forgot_password")
+    if request.method == "POST":
+        form = SetPasswordForm(user, request.POST)
+        if form.is_valid():
+            form.save()
+            otp_service.invalidate_all(email)
+            otp_service.send_password_changed_notice(user)
+            request.session.pop("pwreset_token", None)
+            request.session.cycle_key()  # hygiene after an auth-state change
+            messages.success(
+                request,
+                "Your password has been changed. Please sign in with the "
+                "new password.",
+            )
+            return redirect("login")
+    else:
+        form = SetPasswordForm(user)
+    return render(request, "registration/reset_password.html", {"form": form})

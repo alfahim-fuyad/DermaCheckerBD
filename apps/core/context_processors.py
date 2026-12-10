@@ -52,4 +52,7 @@ def feature_flags(request):
         "ml_backend": settings.ML_MODEL_BACKEND,
         "show_research_banner": settings.DEBUG,
         "ui_language": ui_language,
+        # Google Sign-In button (login/signup) is only rendered when the
+        # GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET env vars are configured.
+        "google_oauth_enabled": getattr(settings, "GOOGLE_OAUTH_ENABLED", False),
     }

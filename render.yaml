@@ -55,6 +55,14 @@ services:
       - key: GEOAPIFY_API_KEY
         sync: false
 
+      # Forgot Password OTP e-mail (free Gmail SMTP).
+      # EMAIL_HOST_PASSWORD must be a 16-character Gmail APP PASSWORD,
+      # not the normal Gmail password (see README "Forgot Password").
+      - key: EMAIL_HOST_USER
+        sync: false
+      - key: EMAIL_HOST_PASSWORD
+        sync: false
+
       # ML API Configuration
       - key: ML_MODEL_BACKEND
         value: api
@@ -88,5 +96,13 @@ services:
       # Similar Cases Feature
       - key: SIMILAR_CASES_ENABLED
         value: "False"
+
+      # Google Sign-In (django-allauth OAuth 2.0)
+      # Redirect URI in Google Cloud Console must be:
+      #   https://YOUR-APP.onrender.com/oauth/google/login/callback/
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
 
     autoDeployTrigger: commit
