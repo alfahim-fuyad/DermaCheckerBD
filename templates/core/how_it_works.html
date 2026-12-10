@@ -4,87 +4,334 @@
 {% block title %}How It Works · DermaCheckerBD{% endblock %}
 
 {% block content %}
-<section class="section">
-  <div class="container-xl" style="max-width: 56rem;">
-    <span class="app-badge mb-3"><i data-lucide="map" style="width:14px;height:14px;"></i> <span data-i18n="hiw.eyebrow">Workflow</span></span>
-    <h1 class="mb-3" data-i18n="hiw.title">How DermaCheckerBD works</h1>
-    <p class="lead text-muted" data-i18n="hiw.lead">
-      From photo upload to optional follow-up, here is what to expect.
-    </p>
-    <hr class="my-4">
 
-    <h2 data-i18n="hiw.step1">1. Take and upload a photo</h2>
-    <p data-i18n="hiw.step1_body_1">
-      Upload a clear JPG, PNG, or WEBP photo (up to 10 MB). On supported mobile
-      browsers, you can take a photo directly.
-    </p>
-    <p data-i18n="hiw.step1_body_2">
-      Before continuing, the app checks that the image can be opened and used.
-    </p>
+<!-- ============ HERO ============ -->
+<section class="hiw-hero section">
+  <div class="container-xl">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-6">
+        <span class="hero-badge">
+          <i data-lucide="map" style="width:14px;height:14px;"></i>
+          <span data-i18n="hiw.eyebrow">Workflow Guide</span>
+        </span>
+        <h1 class="hero-title">
+          <span data-i18n="hiw.title">How DermaCheckerBD Works</span>
+        </h1>
+        <p class="hero-lead" data-i18n="hiw.lead">
+          From capturing a skin lesion to understanding experimental results —
+          a simple, privacy-conscious journey with clear limitations at every step.
+        </p>
+        <div class="hero-cta-row">
+          <a href="{% url 'predictor:upload' %}" class="btn app-btn-primary">
+            <i data-lucide="zap" style="width:16px;height:16px;" class="me-1"></i>
+            <span data-i18n="hiw.cta_start">Start Scan</span>
+          </a>
+          <a href="#workflow" class="btn app-btn-outline" data-i18n="hiw.cta_explore">
+            See the workflow
+          </a>
+        </div>
+        <div class="hero-privacy">
+          <i data-lucide="shield-check"></i>
+          <span data-i18n="hiw.hero_privacy">Privacy-conscious · Images are not sent to third-party LLMs by default</span>
+        </div>
+      </div>
 
-    <h2 class="mt-4" data-i18n="hiw.step2">2. Check photo quality</h2>
-    <p data-i18n="hiw.step2_body">
-      The Smart Photo Guide checks for common issues with blur, lighting, and
-      framing. If a photo may be hard to assess, it suggests taking another.
-    </p>
-
-    <h2 class="mt-4" data-i18n="hiw.step3">3. Review the experimental result</h2>
-    <p data-i18n="hiw.step3_body_1">
-      The app analyzes the photo and shows a predicted category with a confidence
-      score. This is experimental information, not a diagnosis, and it can be wrong.
-    </p>
-    <p data-i18n="hiw.step3_body_2">
-      Read the limitations shown with the result and consult a qualified
-      dermatologist if you have concerns.
-    </p>
-
-    <h2 class="mt-4" data-i18n="hiw.step4">4. Check result stability (optional)</h2>
-    <p data-i18n="hiw.step4_body_1">
-      The Reliability Check compares the result across small changes to the photo
-      and shows how consistently the same category appears.
-    </p>
-    <p data-i18n="hiw.step4_body_2">
-      Lower agreement means the results varied across these checks; it does not
-      measure medical correctness.
-    </p>
-    <p>
-      <strong data-i18n="hiw.step4_note">Even 100% agreement does not mean the prediction is correct.</strong>
-    </p>
-
-    <h2 class="mt-4" data-i18n="hiw.step5">5. Compare multiple photos (optional)</h2>
-    <p data-i18n="hiw.step5_body">
-      Compare results from several photos of the same lesion. The app highlights
-      when results differ; a difference is not a diagnosis or proof that a lesion
-      has changed.
-    </p>
-
-    <h2 class="mt-4" data-i18n="hiw.step6">6. Ask the assistant</h2>
-    <p data-i18n="hiw.step6_body">
-      Ask the on-page assistant about terms, confidence scores, and the app's
-      limitations. It cannot diagnose or recommend treatment, and your uploaded
-      image is not sent to the assistant.
-    </p>
-
-    <h2 class="mt-4" data-i18n="hiw.step7">7. Save observations (signed-in users)</h2>
-    <p data-i18n="hiw.step7_body">
-      Signed-in users can save photos and dates to a private follow-up timeline.
-      This helps organize observations over time; it does not determine whether a
-      condition has changed.
-    </p>
-
-    <h2 class="mt-4" data-i18n="hiw.step8">8. Doctor Panel (authorized users)</h2>
-    <p data-i18n="hiw.step8_body">
-      Authorized doctors and administrators can review follow-up cases, update
-      review status, and generate serial reports. This supports follow-up
-      workflows; it does not provide a diagnosis.
-    </p>
-
-    <div class="medical-disclaimer mt-4" data-i18n="hiw.limitations">
-      <strong>Important:</strong> DermaCheckerBD is experimental, is not
-      medically validated, and cannot replace professional care. Photo comparisons
-      can be affected by lighting, distance, angle, and scale. If a lesion is
-      changing, bleeding, growing, or painful, consult a qualified dermatologist.
+      <div class="col-lg-6">
+        <div class="hiw-hero-stack">
+          <div class="hiw-hero-card hiw-hero-card--main">
+            <img src="{% static 'images/how-it-works/step1-dermoscopic.png' %}" alt="Dermoscopic skin lesion preview" loading="lazy">
+            <span class="hiw-hero-tag" data-i18n="hiw.hero_tag_1">Step 1 · Upload</span>
+          </div>
+          <div class="hiw-hero-card hiw-hero-card--small">
+            <img src="{% static 'images/how-it-works/step3-result.png' %}" alt="Experimental prediction result preview" loading="lazy">
+            <span class="hiw-hero-tag" data-i18n="hiw.hero_tag_2">Step 3 · Result</span>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 </section>
+
+<!-- ============ WORKFLOW OVERVIEW ============ -->
+<section id="workflow" class="section bg-soft">
+  <div class="container-xl">
+    <div class="section-head">
+      <span class="eyebrow"><i data-lucide="route" style="width:14px;height:14px;"></i> <span data-i18n="hiw.overview.eyebrow">Your analysis journey</span></span>
+      <h2 class="title" data-i18n="hiw.overview.title">Five core steps · three optional tools</h2>
+      <p class="subtitle" data-i18n="hiw.overview.subtitle">A transparent flow with experimental results and clear limitations surfaced at every stage.</p>
+    </div>
+
+    <div class="hiw-overview">
+      <div class="hiw-overview-item">
+        <span class="hiw-overview-num">1</span>
+        <span data-i18n="hiw.ov1">Upload skin image</span>
+      </div>
+      <div class="hiw-overview-item">
+        <span class="hiw-overview-num">2</span>
+        <span data-i18n="hiw.ov2">Check photo quality</span>
+      </div>
+      <div class="hiw-overview-item">
+        <span class="hiw-overview-num">3</span>
+        <span data-i18n="hiw.ov3">Review experimental result</span>
+      </div>
+      <div class="hiw-overview-item hiw-overview-item--optional">
+        <span class="hiw-overview-num">4</span>
+        <span data-i18n="hiw.ov4">Explore optional tools</span>
+      </div>
+      <div class="hiw-overview-item">
+        <span class="hiw-overview-num">5</span>
+        <span data-i18n="hiw.ov5">Save observations</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ STEP TIMELINE ============ -->
+<section class="section">
+  <div class="container-xl">
+    <div class="section-head">
+      <span class="eyebrow"><i data-lucide="list-ordered" style="width:14px;height:14px;"></i> <span data-i18n="hiw.timeline.eyebrow">Step-by-step</span></span>
+      <h2 class="title" data-i18n="hiw.timeline.title">Walk through the full workflow</h2>
+      <p class="subtitle" data-i18n="hiw.timeline.subtitle">Real screenshots from the app, paired with what happens and what the result does (and does not) mean.</p>
+    </div>
+
+    <!-- ===== STEP 1 ===== -->
+    <div class="hiw-step">
+      <div class="hiw-step-num">01</div>
+      <div class="row g-4 align-items-center">
+        <div class="col-lg-6">
+          <div class="hiw-step-media">
+            <figure>
+              <img src="{% static 'images/how-it-works/step1-upload-guide.webp' %}" alt="Valid upload examples — dermoscopic image and phone-camera image showing only the lesion and nearby skin; invalid examples include clothing and an unrelated background" loading="lazy">
+              <figcaption data-i18n="hiw.step1.fig">Valid uploads show only the lesion and nearby skin — invalid ones include clothes or an unrelated background</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div class="col-lg-6">
+          <div class="hiw-step-body">
+            <span class="hiw-pill" data-i18n="hiw.step1.tag">Upload</span>
+            <h3 data-i18n="hiw.step1.title">Take and upload a photo</h3>
+            <p data-i18n="hiw.step1.body1">Choose one of two image types: a dermoscopic image (magnified clinical lesion) or a phone-camera image showing only the lesion and nearby skin, with no unrelated background.</p>
+            <p data-i18n="hiw.step1.body2">The app checks that the uploaded image can be opened and processed before continuing.</p>
+            <ul class="hiw-step-meta">
+              <li><i data-lucide="image" style="width:14px;height:14px;"></i> JPG · PNG · WEBP</li>
+              <li><i data-lucide="hard-drive" style="width:14px;height:14px;"></i> <span data-i18n="hiw.step1.meta_size">Up to 10 MB</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== STEP 2 ===== -->
+    <div class="hiw-step hiw-step--alt">
+      <div class="hiw-step-num">02</div>
+      <div class="row g-4 align-items-center">
+        <div class="col-lg-6 order-lg-2">
+          <div class="hiw-step-media">
+            <figure>
+              <img src="{% static 'images/how-it-works/step2-photo-guide.png' %}" alt="Smart Photo Guide quality check screen" loading="lazy">
+              <figcaption data-i18n="hiw.step2.fig">Smart Photo Guide checks blur, lighting and framing</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div class="col-lg-6 order-lg-1">
+          <div class="hiw-step-body">
+            <span class="hiw-pill" data-i18n="hiw.step2.tag">Quality check</span>
+            <h3 data-i18n="hiw.step2.title">Check photo quality</h3>
+            <p data-i18n="hiw.step2.body1">The Smart Photo Guide checks for common issues with blur, lighting, and framing before any prediction runs.</p>
+            <div class="hiw-quality-grid">
+              <div class="hiw-quality hiw-quality--good">
+                <i data-lucide="check-circle-2" style="width:16px;height:16px;"></i>
+                <div>
+                  <strong data-i18n="hiw.step2.good_title">Good quality</strong>
+                  <span data-i18n="hiw.step2.good_desc">Clear and properly framed.</span>
+                </div>
+              </div>
+              <div class="hiw-quality hiw-quality--bad">
+                <i data-lucide="alert-triangle" style="width:16px;height:16px;"></i>
+                <div>
+                  <strong data-i18n="hiw.step2.bad_title">Needs improvement</strong>
+                  <span data-i18n="hiw.step2.bad_desc">Blur or poor lighting detected.</span>
+                </div>
+              </div>
+            </div>
+            <p class="hiw-step-note" data-i18n="hiw.step2.note">If enhancement is needed, use Smart Photo Guide where supported.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== STEP 3 ===== -->
+    <div class="hiw-step">
+      <div class="hiw-step-num">03</div>
+      <div class="row g-4 align-items-center">
+        <div class="col-lg-6">
+          <div class="hiw-step-media">
+            <figure>
+              <img src="{% static 'images/how-it-works/step3-result.png' %}" alt="Experimental prediction result screen" loading="lazy">
+              <figcaption data-i18n="hiw.step3.fig">Analysis visualization — example only</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div class="col-lg-6">
+          <div class="hiw-step-body">
+            <span class="hiw-pill hiw-pill--accent" data-i18n="hiw.step3.tag">Experimental result</span>
+            <h3 data-i18n="hiw.step3.title">Review the experimental result</h3>
+            <p data-i18n="hiw.step3.body1">The app analyzes the photo and shows a predicted category with a confidence score and class probabilities. This is an <strong>illustrative result layout</strong>, not a real prediction.</p>
+            <p data-i18n="hiw.step3.body2">Predictions are experimental, unverified and may be wrong. Read the limitations shown with the result and consult a qualified dermatologist if you have concerns.</p>
+            <p class="hiw-step-note hiw-step-note--warn" data-i18n="hiw.step3.note">Confidence scores describe model behavior — not medical correctness.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== STEP 4 + 5 (OPTIONAL TOOLS) ===== -->
+    <div class="hiw-step hiw-step--alt">
+      <div class="hiw-step-num">04·05</div>
+      <div class="row g-4 align-items-center">
+        <div class="col-lg-6 order-lg-2">
+          <div class="hiw-step-media hiw-step-media--double">
+            <figure>
+              <img src="{% static 'images/how-it-works/step4-stability.png' %}" alt="Prediction reliability check screen" loading="lazy">
+              <figcaption data-i18n="hiw.step4.fig">Result stability check — compare across small image changes</figcaption>
+            </figure>
+            <figure>
+              <img src="{% static 'images/how-it-works/step5-compare.png' %}" alt="Multi-image comparison screen" loading="lazy">
+              <figcaption data-i18n="hiw.step5.fig">Compare results from several photos of the same lesion</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div class="col-lg-6 order-lg-1">
+          <div class="hiw-step-body">
+            <span class="hiw-pill hiw-pill--optional" data-i18n="hiw.step45.tag">Optional analysis tools</span>
+            <h3 data-i18n="hiw.step45.title">Go deeper — if you want to</h3>
+
+            <div class="hiw-substep">
+              <div class="hiw-substep-head">
+                <span class="hiw-substep-num">04</span>
+                <strong data-i18n="hiw.step4.title">Check result stability</strong>
+                <span class="hiw-pill hiw-pill--mini" data-i18n="hiw.tag_optional">Optional</span>
+              </div>
+              <p data-i18n="hiw.step4.body">The Reliability Check compares the prediction across small image changes and reports agreement. Lower agreement means results varied across these checks; it does not measure medical correctness.</p>
+              <p class="hiw-step-note" data-i18n="hiw.step4.note">100% agreement does not mean the prediction is correct.</p>
+            </div>
+
+            <div class="hiw-substep">
+              <div class="hiw-substep-head">
+                <span class="hiw-substep-num">05</span>
+                <strong data-i18n="hiw.step5.title">Compare multiple photos</strong>
+                <span class="hiw-pill hiw-pill--mini" data-i18n="hiw.tag_optional">Optional</span>
+              </div>
+              <p data-i18n="hiw.step5.body">Compare results from several photos of the same lesion. The app highlights when results differ; a difference is not a diagnosis or proof that a lesion has changed.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== STEP 6 ===== -->
+    <div class="hiw-step">
+      <div class="hiw-step-num">06</div>
+      <div class="row g-4 align-items-center">
+        <div class="col-lg-6">
+          <div class="hiw-step-media">
+            <figure>
+              <img src="{% static 'images/how-it-works/step6-assistant.png' %}" alt="AI assistant chat screen" loading="lazy">
+              <figcaption data-i18n="hiw.step6.fig">Ask about terminology, confidence scores and limitations</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div class="col-lg-6">
+          <div class="hiw-step-body">
+            <span class="hiw-pill" data-i18n="hiw.step6.tag">Assistant</span>
+            <h3 data-i18n="hiw.step6.title">Ask the assistant</h3>
+            <p data-i18n="hiw.step6.body">Ask the on-page assistant about terminology, confidence scores, and the app's limitations. It cannot diagnose or recommend treatment, and your uploaded image is not sent to the assistant.</p>
+            <p class="hiw-step-note" data-i18n="hiw.step6.note">The assistant only receives text — never your image bytes.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== STEP 7 ===== -->
+    <div class="hiw-step hiw-step--alt">
+      <div class="hiw-step-num">07</div>
+      <div class="row g-4 align-items-center">
+        <div class="col-lg-6 order-lg-2">
+          <div class="hiw-step-media">
+            <figure>
+              <img src="{% static 'images/how-it-works/step7-followup.png' %}" alt="Follow-up timeline screen" loading="lazy">
+              <figcaption data-i18n="hiw.step7.fig">Save photos and dates in a private follow-up timeline</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div class="col-lg-6 order-lg-1">
+          <div class="hiw-step-body">
+            <span class="hiw-pill hiw-pill--optional" data-i18n="hiw.step7.tag">Signed-in users</span>
+            <h3 data-i18n="hiw.step7.title">Save observations</h3>
+            <p data-i18n="hiw.step7.body">Signed-in users can save photos and dates to a private follow-up timeline. This helps organize observations over time; it does not determine whether a condition has changed.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== STEP 8 ===== -->
+    <div class="hiw-step">
+      <div class="hiw-step-num">08</div>
+      <div class="row g-4 align-items-center">
+        <div class="col-lg-6">
+          <div class="hiw-step-media">
+            <figure>
+              <img src="{% static 'images/how-it-works/step8-doctor-panel.png' %}" alt="Doctor panel review screen" loading="lazy">
+              <figcaption data-i18n="hiw.step8.fig">Authorized users — review follow-up cases and reports</figcaption>
+            </figure>
+          </div>
+        </div>
+        <div class="col-lg-6">
+          <div class="hiw-step-body">
+            <span class="hiw-pill hiw-pill--optional" data-i18n="hiw.step8.tag">Authorized users only</span>
+            <h3 data-i18n="hiw.step8.title">Doctor Panel</h3>
+            <p data-i18n="hiw.step8.body">Authorized doctors and administrators can review follow-up cases, update review status, and generate serial reports. This supports follow-up workflows — it does not provide a diagnosis.</p>
+            <ul class="hiw-step-list">
+              <li><i data-lucide="check" style="width:14px;height:14px;"></i> <span data-i18n="hiw.step8.b1">Review follow-up cases</span></li>
+              <li><i data-lucide="check" style="width:14px;height:14px;"></i> <span data-i18n="hiw.step8.b2">Update review status</span></li>
+              <li><i data-lucide="check" style="width:14px;height:14px;"></i> <span data-i18n="hiw.step8.b3">Generate serial reports</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ MEDICAL DISCLAIMER ============ -->
+<section class="section bg-soft">
+  <div class="container-xl">
+    <div class="row justify-content-center">
+      <div class="col-lg-8">
+        <div class="section-head">
+          <span class="eyebrow"><i data-lucide="alert-triangle" style="width:14px;height:14px;"></i> <span data-i18n="hiw.disclaimer.eyebrow">Important medical disclaimer</span></span>
+          <h2 class="title" data-i18n="hiw.disclaimer.title">What this prototype is — and isn't</h2>
+        </div>
+        <div class="medical-disclaimer" data-i18n="hiw.disclaimer.body">
+          <strong>Important:</strong> DermaCheckerBD is experimental, is not medically validated, and is not a medical device. It cannot replace professional dermatology evaluation. Photo comparisons can be affected by lighting, distance, angle, and scale. If a lesion is changing, bleeding, growing, or painful, consult a qualified dermatologist promptly.
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CTA ============ -->
+<section class="section hiw-cta-section">
+  <div class="container-xl">
+    <div class="hiw-cta">
+      <h2 data-i18n="hiw.cta.title">Ready to get started?</h2>
+      <p data-i18n="hiw.cta.subtitle">Explore the experimental skin-lesion analysis features.</p>
+      <a href="{% url 'predictor:upload' %}" class="btn app-btn-primary btn-lg">
+        <i data-lucide="zap" style="width:18px;height:18px;" class="me-1"></i>
+        <span data-i18n="hiw.cta.button">Start Scan →</span>
+      </a>
+    </div>
+  </div>
+</section>
+
 {% endblock %}

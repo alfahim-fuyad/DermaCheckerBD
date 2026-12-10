@@ -7,6 +7,7 @@
 @import url("base/typography.css");
 @import url("base/global.css");
 @import url("core/core.css");
+@import url("core/how_it_works.css");
 @import url("accounts/accounts.css");
 @import url("chatbot/chatbot.css");
 @import url("doctors/doctors.css");

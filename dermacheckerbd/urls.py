@@ -44,6 +44,7 @@ urlpatterns = [
     path("disease/", include("apps.education.urls")),
     path("warning-signs/", include("apps.questionnaire.urls")),
     path("doctors/", include("apps.doctors.urls")),
+    path("api/", include("apps.api.urls")),
 ]
 
 if settings.DEBUG:
