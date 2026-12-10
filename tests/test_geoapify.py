@@ -615,16 +615,15 @@ class DoctorsTranslationTests(TestCase):
         import re
         import pathlib
         project = pathlib.Path(BASE_DIR)
-        trans = (project / "static" / "js" / "translations.js").read_text(encoding="utf-8")
+        trans = (project / "static" / "js" / "i18n" / "pages" / "doctor-finder.js").read_text(encoding="utf-8")
         # Find every docs.* key used in the doctors template
         tpl = (project / "templates" / "doctors" / "finder.html").read_text(encoding="utf-8")
         keys = set(re.findall(r"data-i18n(?:-[a-z]+)?=\"(docs\.[a-z0-9_.-]+)\"", tpl))
         # Also keys used inside JS as window.DERMA.t('docs.xxx', ...)
         keys |= set(re.findall(r"t\('(docs\.[a-z0-9_.-]+)'", tpl))
         self.assertGreater(len(keys), 5, "expected to find several doctor translation keys")
-        # bn block is the first occurrence after "bn:"
-        bn_block = trans.split("bn:", 1)[1].split("en:", 1)[0]
-        bn_keys = set(re.findall(r"'(docs\.[a-z0-9_.-]+)':", bn_block))
+        # doctor-finder.js holds every docs.* key (bn side)
+        bn_keys = set(re.findall(r"['\"](docs\.[a-z0-9_.-]+)['\"]:", trans))
         missing = keys - bn_keys
         self.assertFalse(missing, f"Missing bn translations for: {sorted(missing)}")
 

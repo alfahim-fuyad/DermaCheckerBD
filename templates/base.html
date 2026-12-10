@@ -39,7 +39,10 @@
 
   <!-- Bootstrap JS bundle -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
-  <script src="{% static 'js/translations.js' %}" defer></script>
+  <!-- Shared Bengali translations: navbar, footer, chatbot, runtime keys (all pages) -->
+  <script src="{% static 'js/i18n/common.js' %}" defer></script>
+  <!-- Per-page Bengali translations: each template loads its own file below -->
+  {% block page_i18n %}{% endblock %}
   <script src="{% static 'js/main.js' %}" defer></script>
   <script>
     // Make CSRF token available to JS

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% load static questionnaire_extras %}
 
 {% block title %}Skin Warning Signs Checker · DermaCheckerBD{% endblock %}
@@ -94,4 +95,8 @@
     {% endif %}
   </div>
 </section>
+{% endblock %}
+
+{% block page_i18n %}
+  <script src="{% static 'js/i18n/pages/questionnaire.js' %}" defer></script>
 {% endblock %}

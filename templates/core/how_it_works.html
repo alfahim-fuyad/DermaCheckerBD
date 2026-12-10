@@ -5,53 +5,6 @@
 
 {% block content %}
 
-<!-- ============ HERO ============ -->
-<section class="hiw-hero section">
-  <div class="container-xl">
-    <div class="row align-items-center g-5">
-      <div class="col-lg-6">
-        <span class="hero-badge">
-          <i data-lucide="map" style="width:14px;height:14px;"></i>
-          <span data-i18n="hiw.eyebrow">Workflow Guide</span>
-        </span>
-        <h1 class="hero-title">
-          <span data-i18n="hiw.title">How DermaCheckerBD Works</span>
-        </h1>
-        <p class="hero-lead" data-i18n="hiw.lead">
-          From capturing a skin lesion to understanding experimental results —
-          a simple, privacy-conscious journey with clear limitations at every step.
-        </p>
-        <div class="hero-cta-row">
-          <a href="{% url 'predictor:upload' %}" class="btn app-btn-primary">
-            <i data-lucide="zap" style="width:16px;height:16px;" class="me-1"></i>
-            <span data-i18n="hiw.cta_start">Start Scan</span>
-          </a>
-          <a href="#workflow" class="btn app-btn-outline" data-i18n="hiw.cta_explore">
-            See the workflow
-          </a>
-        </div>
-        <div class="hero-privacy">
-          <i data-lucide="shield-check"></i>
-          <span data-i18n="hiw.hero_privacy">Privacy-conscious · Images are not sent to third-party LLMs by default</span>
-        </div>
-      </div>
-
-      <div class="col-lg-6">
-        <div class="hiw-hero-stack">
-          <div class="hiw-hero-card hiw-hero-card--main">
-            <img src="{% static 'images/how-it-works/step1-dermoscopic.png' %}" alt="Dermoscopic skin lesion preview" loading="lazy">
-            <span class="hiw-hero-tag" data-i18n="hiw.hero_tag_1">Step 1 · Upload</span>
-          </div>
-          <div class="hiw-hero-card hiw-hero-card--small">
-            <img src="{% static 'images/how-it-works/step3-result.png' %}" alt="Experimental prediction result preview" loading="lazy">
-            <span class="hiw-hero-tag" data-i18n="hiw.hero_tag_2">Step 3 · Result</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-
 <!-- ============ WORKFLOW OVERVIEW ============ -->
 <section id="workflow" class="section bg-soft">
   <div class="container-xl">
@@ -320,18 +273,8 @@
   </div>
 </section>
 
-<!-- ============ CTA ============ -->
-<section class="section hiw-cta-section">
-  <div class="container-xl">
-    <div class="hiw-cta">
-      <h2 data-i18n="hiw.cta.title">Ready to get started?</h2>
-      <p data-i18n="hiw.cta.subtitle">Explore the experimental skin-lesion analysis features.</p>
-      <a href="{% url 'predictor:upload' %}" class="btn app-btn-primary btn-lg">
-        <i data-lucide="zap" style="width:18px;height:18px;" class="me-1"></i>
-        <span data-i18n="hiw.cta.button">Start Scan →</span>
-      </a>
-    </div>
-  </div>
-</section>
+{% endblock %}
 
+{% block page_i18n %}
+  <script src="{% static 'js/i18n/pages/how-it-works.js' %}" defer></script>
 {% endblock %}

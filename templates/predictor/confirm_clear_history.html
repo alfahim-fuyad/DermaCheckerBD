@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 
 {% block title %}Clear prediction history · DermaCheckerBD{% endblock %}
 
@@ -26,4 +27,8 @@
     </div>
   </div>
 </section>
+{% endblock %}
+
+{% block page_i18n %}
+  <script src="{% static 'js/i18n/pages/history.js' %}" defer></script>
 {% endblock %}

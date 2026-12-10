@@ -160,7 +160,8 @@ document.addEventListener('DOMContentLoaded', function () {
  * class to <body> when Bengali is selected (which causes the Noto Sans
  * Bengali font fallback to take over), AND walks every `[data-i18n]`
  * element to swap its text with the Bangla translation from
- * static/js/translations.js.
+ * static/js/i18n/common.js plus the page's own
+ * static/js/i18n/pages/<page>.js file (loaded via the page_i18n block).
  *
  * For elements that need to switch back to English, the original
  * English text is captured into `data-i18n-original` on first run

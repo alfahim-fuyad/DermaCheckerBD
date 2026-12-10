@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% load static crispy_forms_tags %}
 
 {% block title %}Create account · DermaCheckerBD{% endblock %}
@@ -20,4 +21,8 @@
     <span data-i18n="auth.have_account">Already have an account?</span> <a href="{% url 'login' %}" data-i18n="auth.sign_in">Sign in</a>
   </p>
 </div>
+{% endblock %}
+
+{% block page_i18n %}
+  <script src="{% static 'js/i18n/pages/auth.js' %}" defer></script>
 {% endblock %}
