@@ -1,3 +1,12 @@
+/* ============================================================
+   DermaCheckerBD — How It Works page
+   Alternating image-text timeline, hero stack, workflow overview,
+   optional-tools substeps, disclaimer and CTA.
+   Reuses shared utilities (.section, .bg-soft, .section-head,
+   .app-btn-primary, .medical-disclaimer, .hero-* classes).
+   ============================================================ */
+
+/* ---------- Hero ---------- */
 .hiw-hero {
   background: linear-gradient(180deg, #ffffff 0%, var(--bg-soft) 100%);
   padding: 3rem 0 4rem;
@@ -60,6 +69,7 @@
   backdrop-filter: blur(4px);
 }
 
+/* ---------- Workflow overview ---------- */
 .hiw-overview {
   display: flex;
   flex-wrap: wrap;
@@ -102,6 +112,7 @@
   flex-shrink: 0;
 }
 
+/* ---------- Step timeline ---------- */
 .hiw-step {
   position: relative;
   padding: 2.5rem 0;
@@ -144,6 +155,7 @@
   margin-top: 2.5rem;
 }
 
+/* ---------- Step media (figure + caption) ---------- */
 .hiw-step-media figure {
   margin: 0;
   background: var(--bg-card);
@@ -171,6 +183,7 @@
   background: #f1f5f9;
 }
 
+/* Two-image variant: side by side on lg, stacked on smaller */
 .hiw-step-media--double {
   display: flex;
   flex-direction: column;
@@ -186,6 +199,7 @@
   }
 }
 
+/* ---------- Step body ---------- */
 .hiw-step-body {
   padding: 0.5rem 0;
 }
@@ -298,6 +312,7 @@
   flex-shrink: 0;
 }
 
+/* ---------- Quality comparison grid ---------- */
 .hiw-quality-grid {
   display: grid;
   gap: 0.75rem;
@@ -354,6 +369,7 @@
   color: var(--warning);
 }
 
+/* ---------- Optional substeps (steps 4 + 5) ---------- */
 .hiw-substep {
   padding: 1rem 0;
   border-top: 1px dashed var(--border);
@@ -393,6 +409,7 @@
   flex-shrink: 0;
 }
 
+/* ---------- CTA ---------- */
 .hiw-cta-section {
   padding: 4rem 0 5rem;
   background: linear-gradient(180deg, var(--bg-soft) 0%, #ffffff 100%);
@@ -421,6 +438,7 @@
   margin-bottom: 1.5rem;
 }
 
+/* ---------- Responsive tweaks ---------- */
 @media (max-width: 991.98px) {
   .hiw-hero-stack {
     min-height: 18rem;

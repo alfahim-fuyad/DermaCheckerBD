@@ -13,7 +13,9 @@ from apps.predictor.models import PredictionRecord
 from tests._helpers import image_to_jpeg_bytes, make_skin_image
 from django.core.files.uploadedfile import SimpleUploadedFile
 
+
 User = get_user_model()
+
 
 class PatientProfileDetailsTests(TestCase):
     def test_profile_saves_contact_and_demographic_fields(self):
@@ -37,6 +39,7 @@ class PatientProfileDetailsTests(TestCase):
         self.assertEqual(profile.age, 34)
         self.assertEqual(profile.location, "Dhaka")
         self.assertContains(client.get("/accounts/profile/"), "Dhaka")
+
 
 @override_settings(ML_MODEL_BACKEND="mock")
 class PatientNamedUploadTests(TestCase):
@@ -91,6 +94,7 @@ class PatientNamedUploadTests(TestCase):
         self.assertEqual(record.image_name, "Left arm spot")
         self.assertEqual(record.patient_name, "")
         self.assertIn("Left_arm_spot_", record.image.name)
+
 
 class MedicalPriorityQueueTests(TestCase):
     def setUp(self):
@@ -241,3 +245,4 @@ class MedicalPriorityQueueTests(TestCase):
         self.assertEqual(report.status_code, 200)
         self.assertEqual(report["Content-Type"], "application/pdf")
         self.assertTrue(report.content.startswith(b"%PDF-"))
+

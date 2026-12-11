@@ -1,3 +1,10 @@
+"""Gemini provider — primary in the fallback cascade.
+
+This adapter wraps the existing ``google-genai`` SDK initialization
+that ``apps.common.services.gemini.GeminiService`` already performs.
+It keeps the same system prompt construction and response handling so
+behavioural parity is preserved for authenticated users.
+"""
 from __future__ import annotations
 
 import logging
@@ -21,6 +28,7 @@ from .base import (
 )
 
 logger = logging.getLogger(__name__)
+
 
 def _call_with_timeout(func, timeout_seconds: float):
     """Run ``func`` in a worker thread with a hard ``timeout_seconds`` deadline.
@@ -48,6 +56,7 @@ def _call_with_timeout(func, timeout_seconds: float):
     finally:
         executor.shutdown(wait=False)
 
+
 class GeminiProvider(BaseAIProvider):
     """Google Gemini — primary provider."""
 
@@ -60,9 +69,7 @@ class GeminiProvider(BaseAIProvider):
     _client = None
     _client_model: str = ""
 
-    # ------------------------------------------------------------------ #
     # SDK lifecycle
-    # ------------------------------------------------------------------ #
     @classmethod
     def _ensure_client(cls):
         """Lazily build the google-genai client. Returns None if unconfigured."""
@@ -72,11 +79,11 @@ class GeminiProvider(BaseAIProvider):
         if not api_key:
             return None
         try:
-            from google import genai
+            from google import genai  # type: ignore
             cls._client = genai.Client(api_key=api_key)
             cls._client_model = getattr(settings, "GEMINI_MODEL", "") or cls.default_model
             return cls._client
-        except Exception as e:
+        except Exception as e:  # pragma: no cover - import-time guard
             logger.warning("Could not initialize google-genai client: %s", e)
             return None
 
@@ -85,9 +92,7 @@ class GeminiProvider(BaseAIProvider):
         cls._client = None
         cls._client_model = ""
 
-    # ------------------------------------------------------------------ #
     # BaseAIProvider API
-    # ------------------------------------------------------------------ #
     @classmethod
     def is_configured(cls) -> bool:
         return bool(getattr(settings, "GEMINI_API_KEY", "").strip()) and cls._ensure_client() is not None
@@ -100,9 +105,7 @@ class GeminiProvider(BaseAIProvider):
     def _timeout(cls) -> float:
         return float(getattr(settings, "GEMINI_TIMEOUT", cls.timeout))
 
-    # ------------------------------------------------------------------ #
     # Chat
-    # ------------------------------------------------------------------ #
     @classmethod
     def chat(
         cls,
@@ -139,6 +142,7 @@ class GeminiProvider(BaseAIProvider):
             # timeout, so we wrap the blocking call in a worker thread
             # with a hard deadline. If the worker doesn't finish in time
             # we abandon it and raise ProviderTimeoutError, which the
+            # cascade turns into a cooldown + fall-through to Groq.
             response = _call_with_timeout(
                 lambda: client.models.generate_content(
                     model=cls._client_model or cls._model(),
@@ -165,6 +169,7 @@ class GeminiProvider(BaseAIProvider):
                 "Gemini returned an empty response", status_code=None
             )
 
+        # Token usage is best-effort; some response objects expose it.
         prompt_tokens = None
         completion_tokens = None
         usage = getattr(response, "usage_metadata", None)
@@ -190,9 +195,7 @@ class GeminiProvider(BaseAIProvider):
             raw={"provider": cls.name},
         )
 
-    # ------------------------------------------------------------------ #
     # Streaming chat
-    # ------------------------------------------------------------------ #
     @classmethod
     def stream_chat(
         cls,
@@ -222,7 +225,7 @@ class GeminiProvider(BaseAIProvider):
         if client is None:
             raise ProviderUnavailableError("Gemini API key not configured")
 
-        from google.genai import types
+        from google.genai import types  # type: ignore
 
         contents: List[Dict[str, Any]] = []
         for m in history:
@@ -246,6 +249,7 @@ class GeminiProvider(BaseAIProvider):
             for event in stream:
                 chunk = getattr(event, "text", None)
                 if not chunk:
+                    # Some events carry parts instead of a top-level .text.
                     try:
                         parts = event.candidates[0].content.parts
                         chunk = " ".join(
@@ -259,6 +263,7 @@ class GeminiProvider(BaseAIProvider):
             raise
         except Exception as e:
             raise _map_gemini_exception(e) from e
+
 
 def _map_gemini_exception(error: Exception) -> ProviderError:
     """Translate a google-genai / google-api-core exception to our hierarchy."""
@@ -287,6 +292,7 @@ def _map_gemini_exception(error: Exception) -> ProviderError:
         return classify_http_error(int(status_code), str(error))
 
     # SDK raises google.api_core.exceptions.* subclasses; fall back to
+    # message inspection when no status code is available.
     if "RESOURCE_EXHAUSTED" in message_upper:
         if "QUOTA" in message_upper or "BILLING" in message_upper:
             return QuotaExhaustedError(str(error))

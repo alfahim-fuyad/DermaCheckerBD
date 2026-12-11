@@ -1,3 +1,4 @@
+/* Multi-image upload feedback and client-side guards. */
 (function () {
   'use strict';
 

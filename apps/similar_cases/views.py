@@ -1,8 +1,16 @@
+"""Similar Case Explorer views.
+
+Feature flag: settings.SIMILAR_CASES_ENABLED.
+When disabled, the index view returns a clean 'not configured' page so the
+UI is consistent and the user is never silently misled.
+"""
+
 from django.conf import settings
 from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
 
 from apps.common.services.similar_cases import SimilarCasesService
+
 
 @require_http_methods(["GET", "POST"])
 def explorer_view(request):
@@ -14,7 +22,7 @@ def explorer_view(request):
     if request.method == "POST" and "image" in request.FILES:
         from PIL import Image
         from apps.common.services.wrong_input import WrongInputService
-        from apps.multi_image.views import ALLOWED_TYPES, MAX_BYTES
+        from apps.multi_image.views import ALLOWED_TYPES, MAX_BYTES  # reuse constants
 
         uploaded = request.FILES["image"]
         if uploaded.content_type not in ALLOWED_TYPES:

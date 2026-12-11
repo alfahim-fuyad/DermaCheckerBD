@@ -17,6 +17,10 @@
     {% csrf_token %}
     <label class="form-label d-block text-center" for="id_code" data-i18n="pw.verify_code_label">6-digit code</label>
 
+    <!-- Six separate code boxes. Box 1 carries the field name so the form
+         still submits correctly without JavaScript (the whole code can be
+         typed there); with JS each box holds one digit and they are synced
+         into box 1 on submit. -->
     <div class="otp-group" id="otp-group" role="group" aria-label="6-digit verification code"
          {% if form.code.errors or form.non_field_errors %}data-otp-error="true"{% endif %}>
       <input type="text" class="otp-box" name="code" id="id_code" value="{{ form.code.value|default:'' }}"
@@ -60,7 +64,13 @@
 {% endblock %}
 
 {% block extra_scripts %}
-  <script>    document.addEventListener('DOMContentLoaded', function () {
+  <script>
+    // Six separate OTP boxes: auto-advance, backspace navigation, full-code
+    // paste support and digit-only entry. The real code lives in box 1
+    // (name="code") and is assembled from all six boxes right before the
+    // form is submitted. Without JavaScript, the code can be typed directly
+    // into box 1 — the server-side validation is unchanged.
+    document.addEventListener('DOMContentLoaded', function () {
       var group = document.getElementById('otp-group');
       var form = document.getElementById('otp-form');
       if (!group || !form) return;
@@ -111,7 +121,8 @@
           box.classList.remove('is-invalid');
           var value = digitsOnly(box.value);
           if (value.length > 1) {
-
+            // Multiple characters at once (paste or fast typing on mobile):
+            // fill this box and the following ones.
             var chars = value.split('');
             for (var i = index; i < boxes.length && (i - index) < chars.length; i++) {
               boxes[i].value = chars[i - index];
@@ -167,28 +178,35 @@
         });
       });
 
+      // Join all boxes into box 1 (the named field) on submit.
       function assembleCode() {
         var joined = boxes.map(function (b) { return digitsOnly(b.value); }).join('');
         codeBox.value = joined.slice(0, 6);
       }
       form.addEventListener('submit', assembleCode);
     });
-</script>
+  </script>
 
-  <script>    document.addEventListener('DOMContentLoaded', function () {
+  <script>
+    // Resend-button cooldown: purely cosmetic (the server enforces the real
+    // 60-second cooldown and re-renders this page with an updated value).
+    document.addEventListener('DOMContentLoaded', function () {
       var btn = document.getElementById('resend-btn');
       var form = document.getElementById('resend-form');
       if (!btn || !form) return;
       var remaining = parseInt(btn.getAttribute('data-resend-wait') || '0', 10);
       if (remaining <= 0) return;
-
+      // NB: the English fallback is built in JS — a literal {{s}} here would
+      // be swallowed by Django's template engine before reaching the browser.
+      // The Bengali dictionary value in password-reset.js does use {{s}}.
       function label(n) {
         return window.DERMA
           ? window.DERMA.t('pw.resend_wait', 'Resend in ' + n + 's', { s: n })
           : ('Resend in ' + n + 's');
       }
       function restore() {
-
+        // Translate at restore time (applyTranslations may run after this
+        // script registered its DOMContentLoaded handler).
         return window.DERMA ? window.DERMA.t('pw.resend', 'Resend code') : 'Resend code';
       }
       btn.disabled = true;
@@ -204,5 +222,5 @@
         btn.textContent = label(remaining);
       }, 1000);
     });
-</script>
+  </script>
 {% endblock %}

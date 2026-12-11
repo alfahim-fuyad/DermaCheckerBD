@@ -1,5 +1,7 @@
-window.setupImageUpload = function (opts) {
+/* DermaCheckerBD — image upload interaction */
 
+window.setupImageUpload = function (opts) {
+  // opts: { dropId, inputId, acceptTypes, onFile }
   var drop = document.getElementById(opts.dropId);
   var input = document.getElementById(opts.inputId);
   if (!drop || !input) return null;
@@ -57,7 +59,7 @@ window.setupImageUpload = function (opts) {
   function setFile(file, preserveCurrent) {
     if (!file) return false;
     var keepCurrent = preserveCurrent && !!currentFile;
-
+    // Validate type
     var allowed = (opts.acceptTypes || ['image/jpeg', 'image/png', 'image/webp']);
     if (allowed.indexOf(file.type) < 0) {
       if (!keepCurrent) clearSelection(false);

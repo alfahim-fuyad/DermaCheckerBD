@@ -1,6 +1,8 @@
+"""Pytest-style helper for making small in-memory skin-like images."""
 import io
 import numpy as np
 from PIL import Image
+
 
 def make_skin_image(seed: int = 42, size: tuple = (300, 300)) -> Image.Image:
     """Generate a deterministic skin-like test image."""
@@ -18,6 +20,7 @@ def make_skin_image(seed: int = 42, size: tuple = (300, 300)) -> Image.Image:
     edge = (dist > min(w, h) * 0.18) & (dist < min(w, h) * 0.22)
     arr[edge] = [180, 120, 90]
     return Image.fromarray(arr).convert("RGB")
+
 
 def image_to_jpeg_bytes(img: Image.Image, quality: int = 90) -> bytes:
     buf = io.BytesIO()

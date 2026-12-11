@@ -1,8 +1,11 @@
+"""Lesion Follow-up Tracker models."""
 from django.conf import settings
 from django.db import models
 
+
 def tracked_image_path(instance, filename):
     return f"tracked/{instance.lesion_id}/{filename}"
+
 
 class LesionRecord(models.Model):
     """A user-private lesion tracking record. Groups multiple photos over time."""
@@ -25,6 +28,7 @@ class LesionRecord(models.Model):
 
     def __str__(self):
         return f"Lesion {self.lesion_id} ({self.label})"
+
 
 class FollowUpPhoto(models.Model):
     """A single dated photograph within a LesionRecord."""

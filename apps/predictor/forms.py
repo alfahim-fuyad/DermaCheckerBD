@@ -1,4 +1,6 @@
+"""Forms for the predictor app."""
 from django import forms
+
 
 class ImageUploadForm(forms.Form):
     """Single-image upload form. The actual validation is done in the view
@@ -23,3 +25,4 @@ class ImageUploadForm(forms.Form):
             "id": "id_image_file",
         }),
     )
+

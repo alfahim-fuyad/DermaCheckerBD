@@ -1,3 +1,4 @@
+"""Predictor views: upload, predict, result, history, PDF download."""
 from __future__ import annotations
 
 import io
@@ -41,6 +42,7 @@ logger = logging.getLogger(__name__)
 ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp"}
 MAX_BYTES = 10 * 1024 * 1024
 
+
 def _safe_parse_date(value: str):
     try:
         return parse_date(value) if value else None
@@ -50,6 +52,7 @@ def _safe_parse_date(value: str):
 
 def _new_reference_id() -> str:
     return secrets.token_hex(8).upper()
+
 
 def _save_pil_image_to_field(record: PredictionRecord, pil_image: PILImage, original_name: str):
     """Save a PIL image to the record.image field as JPEG."""
@@ -62,11 +65,13 @@ def _save_pil_image_to_field(record: PredictionRecord, pil_image: PILImage, orig
         save=False,
     )
 
+
 def _resolve_session_key(request) -> str:
     """Return the visitor's session key, ensuring the session exists."""
     if not request.session.session_key:
         request.session.create()
     return request.session.session_key or ""
+
 
 def _scope_queryset(request):
     """Return a queryset of PredictionRecords visible to this request.
@@ -80,6 +85,7 @@ def _scope_queryset(request):
     sk = _resolve_session_key(request)
     return PredictionRecord.objects.filter(session_key=sk)
 
+
 @require_http_methods(["GET", "POST"])
 def upload_view(request):
     """Upload + predict + report page. Single endpoint for simplicity."""
@@ -90,6 +96,7 @@ def upload_view(request):
         "form": form,
         "classes": PredictionService.class_metadata(),
     })
+
 
 def _handle_upload(request):
     """Process an upload: validate, quality-check, predict, optionally
@@ -183,6 +190,7 @@ def _handle_upload(request):
         from apps.common.services.prediction import _APIBackend, PredictionService as _PS
         backend = _PS._resolve_backend()
         if isinstance(backend, _APIBackend):
+            # Rewind the uploaded file so FastAPI sees the full bytes.
             uploaded.seek(0)
             prediction = _PS.predict_uploaded(uploaded)
         else:
@@ -242,6 +250,7 @@ def _handle_upload(request):
     record.save()
 
     return redirect("predictor:result", reference_id=record.reference_id)
+
 
 def result_view(request, reference_id: str):
     """Display a saved prediction record with all attached reports."""
@@ -350,6 +359,7 @@ def result_view(request, reference_id: str):
         "reliability_agreement_percent": reliability_agreement_percent,
     })
 
+
 def history_view(request):
     """Show the visitor's prediction history with search, class filter, date
     filter, and JSON export support.
@@ -421,6 +431,7 @@ def history_view(request):
     return render(request, "predictor/history.html", {
         "records": records,
         "class_filter_options": class_filter_options,
+        # Replicate current filter state for the form's sticky values
         "filters": {
             "q": q,
             "class": selected_class,
@@ -429,6 +440,7 @@ def history_view(request):
         },
         "total_matches": qs.count(),
     })
+
 
 def pdf_report_view(request, reference_id: str):
     """Generate and return a PDF report for a saved prediction."""
@@ -482,6 +494,7 @@ def pdf_report_view(request, reference_id: str):
     resp["Content-Disposition"] = f'attachment; filename="dermacheckerbd_{record.reference_id}.pdf"'
     return resp
 
+
 @require_http_methods(["GET", "POST"])
 def delete_record_view(request, reference_id: str):
     """Delete a saved prediction record (owner or same-session only)."""
@@ -493,6 +506,7 @@ def delete_record_view(request, reference_id: str):
         if _resolve_session_key(request) != record.session_key:
             return HttpResponseForbidden("You can only delete your own records.")
     # Legacy records (no user, no session_key) are link-only and cannot
+    # be deleted via this view — preserve original behaviour.
     if record.user is None and not record.session_key:
         return HttpResponseForbidden("This anonymous record cannot be deleted.")
 
@@ -502,6 +516,7 @@ def delete_record_view(request, reference_id: str):
         record.delete()
         return redirect("predictor:history")
     return render(request, "predictor/confirm_delete.html", {"record": record})
+
 
 @require_http_methods(["GET", "POST"])
 def clear_history_view(request):

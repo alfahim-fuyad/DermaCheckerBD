@@ -1,3 +1,20 @@
+"""Forgot Password (6-digit e-mail OTP) tests.
+
+Verifies the whole flow against the requirements — without any real SMTP
+(the locmem backend captures outgoing mail):
+
+1. The "Forgot password?" link renders on the existing login page.
+2. A code is created and e-mailed for a registered address; the raw code is
+   never stored (only its HMAC), and unknown addresses get the exact same
+   response with no e-mail (no account enumeration).
+3. Codes expire after 5 minutes, verify exactly once, and lock after 5
+   wrong entries (brute-force protection).
+4. Resending is throttled (60 s cooldown, 5 codes per e-mail per hour) and
+   the reset endpoints are per-IP rate limited.
+5. The new-password step is only reachable after a verified OTP, and the
+   new password actually works for signing in afterwards.
+6. Existing e-mail/password login is unaffected.
+"""
 import re
 from datetime import timedelta
 
@@ -16,15 +33,17 @@ User = get_user_model()
 
 LOCMEM_EMAIL = {"EMAIL_BACKEND": "django.core.mail.backends.locmem.EmailBackend"}
 
+
 def latest_code():
     """Extract the 6-digit code from the subject of the last sent e-mail."""
     match = re.search(r"\b(\d{6})\b", mail.outbox[-1].subject)
     return match.group(1)
 
+
 @override_settings(**LOCMEM_EMAIL)
 class PasswordResetOTPTests(TestCase):
     def setUp(self):
-        cache.clear()
+        cache.clear()  # django-ratelimit counters live in the cache
         self.client = Client()
         self.user = User.objects.create_user(
             username="otpuser",
@@ -102,7 +121,7 @@ class PasswordResetOTPTests(TestCase):
         response = self.client.post(reverse("verify_otp"), {"code": code})
         self.assertRedirects(response, reverse("reset_password"))
         otp = PasswordResetOTP.objects.get(email__iexact="otpuser@example.com")
-        self.assertIsNotNone(otp.used_at)
+        self.assertIsNotNone(otp.used_at)  # marked used — single use
 
     def test_wrong_code_rejected_and_attempts_recorded(self):
         code = self._request_code()
@@ -185,13 +204,13 @@ class PasswordResetOTPTests(TestCase):
             5,
         )
         response = self.client.post(reverse("resend_otp"), follow=True)
-        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(len(mail.outbox), 1)  # nothing extra was sent
         self.assertContains(response, "too many codes")
 
     def test_reset_endpoints_are_per_ip_rate_limited(self):
         client = Client()
         limited_seen = False
-        for _ in range(11):
+        for _ in range(11):  # default limit is 10/m
             response = client.post(
                 reverse("forgot_password"), {"email": "ghost@example.com"}
             )
@@ -203,7 +222,7 @@ class PasswordResetOTPTests(TestCase):
     # --- Step 3: set the new password -------------------------------------
 
     def test_reset_requires_verified_otp(self):
-        self._request_code()
+        self._request_code()  # session token is still at the "request" stage
         response = self.client.get(reverse("reset_password"))
         self.assertRedirects(response, reverse("forgot_password"))
 
@@ -245,6 +264,7 @@ class PasswordResetOTPTests(TestCase):
         # The reset token is cleared — the page is no longer reachable.
         response = self.client.get(reverse("reset_password"))
         self.assertRedirects(response, reverse("forgot_password"))
+        # The user can sign in with the new password (and not the old one).
         self.assertTrue(self.client.login(username="otpuser", password="FreshPass123!"))
         self.assertFalse(self.client.login(username="otpuser", password="OldPass123!"))
 
@@ -267,7 +287,9 @@ class PasswordResetOTPTests(TestCase):
             "new_password2": "12345678",
         })
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "common")
+        self.assertContains(response, "common")  # CommonPasswordValidator message
+
+    # --- Unit bits ---------------------------------------------------------
 
     def test_mask_email(self):
         self.assertEqual(otp_service.mask_email("someone@gmail.com"), "s***@gmail.com")

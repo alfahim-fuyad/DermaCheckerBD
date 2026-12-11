@@ -1,3 +1,16 @@
+"""
+MultiImageService: Multi-Image Disagreement Alert.
+
+Compares predictions across N images of the SAME lesion (user-confirmed).
+
+Does NOT auto-average predictions. The output is a report of:
+- per-image predictions and confidences
+- agreement % (fraction of images that share the modal class)
+- disagreement flag (any non-modal class is treated as disagreement)
+- a recommendation to seek professional review when disagreement is significant
+
+We assume the user has confirmed these photos are of the same lesion.
+"""
 from __future__ import annotations
 
 import io
@@ -12,10 +25,11 @@ from .prediction import PredictionError, PredictionService, PredictionResult
 
 logger = logging.getLogger(__name__)
 
+
 @dataclass(frozen=True)
 class ImagePrediction:
     index: int
-    image_id: str
+    image_id: str  # caller-supplied (e.g., uploaded file name or PK)
     prediction: PredictionResult
 
     def as_dict(self) -> dict:
@@ -25,12 +39,13 @@ class ImagePrediction:
             "prediction": self.prediction.as_dict(),
         }
 
+
 @dataclass(frozen=True)
 class MultiImageReport:
     images: List[ImagePrediction] = field(default_factory=list)
     modal_class: str = ""
     modal_name: str = ""
-    agreement_pct: float = 0.0
+    agreement_pct: float = 0.0  # 0..100
     disagreeing_images: list = field(default_factory=list)
     significant_disagreement: bool = False
     recommendation: str = ""
@@ -46,8 +61,10 @@ class MultiImageReport:
             "recommendation": self.recommendation,
         }
 
+
 class MultiImageService:
     # If the modal class covers less than this fraction of images, we consider
+    # the disagreement "significant".
     DISAGREEMENT_THRESHOLD = 0.66
 
     @classmethod

@@ -1,3 +1,5 @@
+"""Tests for view-level behavior: auth, upload, prediction history, tracker
+privacy, chatbot endpoint."""
 import base64
 import io
 import json
@@ -21,7 +23,9 @@ from apps.predictor.models import PredictionRecord
 from apps.tracker.models import LesionRecord, FollowUpPhoto
 from tests._helpers import make_skin_image, image_to_jpeg_bytes
 
+
 User = get_user_model()
+
 
 @override_settings(ML_MODEL_BACKEND="mock")
 class MultiImageComparisonViewTests(TestCase):
@@ -99,6 +103,7 @@ class MultiImageComparisonViewTests(TestCase):
         self.assertContains(response, "classified as non-skin")
         compare.assert_not_called()
 
+
 class HowItWorksPageTests(TestCase):
     def test_page_explains_user_workflow_without_model_training_details(self):
         response = self.client.get("/how-it-works/")
@@ -118,6 +123,7 @@ class HowItWorksPageTests(TestCase):
 
         for internal_detail in ("dataset", "trained model", "Laplacian", "softmax"):
             self.assertNotContains(response, internal_detail)
+
 
 class AboutPageTests(TestCase):
     def test_about_page_is_user_facing_and_omits_private_technical_details(self):
@@ -142,6 +148,7 @@ class AboutPageTests(TestCase):
         ):
             self.assertNotContains(response, private_detail)
 
+
 class HomeCancerFaqTests(TestCase):
     def test_cancer_faq_uses_requested_safety_copy_without_dataset_details(self):
         response = self.client.get("/")
@@ -165,6 +172,7 @@ class HomeCancerFaqTests(TestCase):
         )
         self.assertNotContains(response, "HAM10000")
 
+
 class UploadPagePrivacyTests(TestCase):
     def test_upload_page_does_not_name_the_training_dataset(self):
         response = self.client.get("/predict/")
@@ -173,6 +181,7 @@ class UploadPagePrivacyTests(TestCase):
         self.assertContains(response, "Supported lesion categories")
         self.assertContains(response, "Across 7 supported categories")
         self.assertNotContains(response, "HAM10000")
+
 
 class AuthTests(TestCase):
     def test_language_toggle_comes_before_sign_out_for_authenticated_nav(self):
@@ -266,6 +275,7 @@ class AuthTests(TestCase):
         user.refresh_from_db()
         self.assertEqual(user.email, "valid@example.com")
 
+
 @override_settings(ML_MODEL_BACKEND="mock")
 class UploadAndPredictionTests(TestCase):
     def setUp(self):
@@ -324,6 +334,7 @@ class UploadAndPredictionTests(TestCase):
         self.assertContains(response, "classified as non-skin")
         lesion_predict.assert_not_called()
         self.assertFalse(PredictionRecord.objects.filter(user=self.user).exists())
+
 
     def test_upload_rejects_non_image(self):
         r = self.c.get("/predict/")
@@ -425,6 +436,7 @@ class UploadAndPredictionTests(TestCase):
         self.assertContains(response, 'class="report-result-warning mt-3"')
         self.assertContains(response, 'data-i18n="result.professional_review_title"')
 
+
 @override_settings(ML_MODEL_BACKEND="mock")
 class PhotoGuidePredictionHandoffTests(TestCase):
     def setUp(self):
@@ -516,6 +528,7 @@ class PhotoGuidePredictionHandoffTests(TestCase):
             original_bytes,
         )
 
+
 class TrackerPrivacyTests(TestCase):
     def setUp(self):
         self.alice = User.objects.create_user(username="alice", password="Pass!2024")
@@ -539,12 +552,13 @@ class TrackerPrivacyTests(TestCase):
         """Critical: a user must NOT be able to access another user's records."""
         # Try direct access
         r = self.c_bob.get(f"/tracker/{self.alice_record.lesion_id}/")
-        self.assertEqual(r.status_code, 404)
+        self.assertEqual(r.status_code, 404)  # get_object_or_404 hides the record
 
     def test_bob_cannot_delete_alice_record(self):
         r = self.c_bob.post(f"/tracker/{self.alice_record.lesion_id}/delete/", {})
         self.assertIn(r.status_code, (404, 403))
         self.assertTrue(LesionRecord.objects.filter(id=self.alice_record.id).exists())
+
 
 class PhotoGuideHandoffTests(TestCase):
     def test_enhanced_preview_is_handed_to_prediction_as_the_uploaded_file(self):
@@ -778,6 +792,7 @@ class PhotoGuideHandoffTests(TestCase):
         self.assertEqual(button_text, "Run prediction on this image")
         self.assertNotIn("Preparing image", button_text)
 
+
 @override_settings(ML_MODEL_BACKEND="mock")
 class ReliabilityPageTests(TestCase):
     def setUp(self):
@@ -862,6 +877,7 @@ class ReliabilityPageTests(TestCase):
             "/reliability/?reference_id=RELTEST01"
         )
         self.assertEqual(response.status_code, 403)
+
 
 class DashboardAndHistoryManagementTests(TestCase):
     def setUp(self):
@@ -1058,6 +1074,7 @@ class DashboardAndHistoryManagementTests(TestCase):
         self.assertEqual(response.context["stability_count"], 0)
         self.assertContains(response, "No saved stability results yet")
         self.assertContains(response, "ECE (pending)")
+
 
 class ChatbotEndpointTests(TestCase):
     def setUp(self):
@@ -1278,6 +1295,7 @@ class ChatbotEndpointTests(TestCase):
         )
         self.assertEqual(response.status_code, 400)
 
+
 @override_settings(GEMINI_API_KEY="")
 class LanguagePreferenceTests(TestCase):
     def setUp(self):
@@ -1318,6 +1336,7 @@ class LanguagePreferenceTests(TestCase):
         result = evaluate({q["id"]: "no" for q in QUESTIONS}, language="bn")
         self.assertIn("কোনো সতর্কসংকেত", result.recommendations[0])
 
+
 class ProductionConfigTests(TestCase):
     """Verify production-safe settings can be loaded."""
     @override_settings(DEBUG=False, DJANGO_SECURE_SSL_REDIRECT=True)
@@ -1329,4 +1348,5 @@ class ProductionConfigTests(TestCase):
 
     def test_csrf_cookie_settings(self):
         from django.conf import settings
+        # CSRF is enabled by default
         self.assertIn("django.middleware.csrf.CsrfViewMiddleware", settings.MIDDLEWARE)

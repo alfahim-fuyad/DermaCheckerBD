@@ -1,3 +1,14 @@
+"""Per-provider cooldown tracker.
+
+When a provider fails with a retryable error (rate limit, quota, timeout,
+or server error), the fallback manager calls ``CooldownTracker.set()``
+with a short TTL. While the cooldown is active, that provider is skipped
+and the next provider in the cascade is tried.
+
+The tracker uses Django's cache framework so cooldowns survive across
+requests within the same worker. In production with a shared cache
+backend (Redis/Memcached), cooldowns are shared across all web workers.
+"""
 from __future__ import annotations
 
 import logging
@@ -8,21 +19,24 @@ from django.core.cache import cache
 
 logger = logging.getLogger(__name__)
 
+
 CACHE_KEY_PREFIX = "chatbot:cooldown"
+
 
 @dataclass
 class CooldownEntry:
     """Why and until-when a provider is on cooldown."""
 
     provider: str
-    reason: str
-    until: float
+    reason: str  # one of ProviderError.code values
+    until: float  # epoch seconds
     set_at: float
 
     @property
     def remaining(self) -> float:
         import time
         return max(0.0, self.until - time.time())
+
 
 class CooldownTracker:
     """Tiny wrapper around Django's cache for provider cooldowns."""
@@ -74,6 +88,7 @@ class CooldownTracker:
         if entry is None:
             return None
         if entry.remaining <= 0:
+            # Stale entry — clear it so the next call sees a clean state.
             cache.delete(cls._key(provider))
             return None
         return entry
@@ -89,6 +104,7 @@ class CooldownTracker:
             cache.delete(cls._key(provider))
             return
         # LocMemCache does not expose iter_keys, so we clear by the known
+        # provider list instead.
         from django.conf import settings
         for slug in getattr(settings, "CHATBOT_PROVIDER_ORDER", []):
             cache.delete(cls._key(slug))

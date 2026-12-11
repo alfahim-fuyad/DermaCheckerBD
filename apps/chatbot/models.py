@@ -1,8 +1,39 @@
+"""Database models for the multi-provider chatbot.
+
+Three models:
+
+    ChatConversation
+        One row per authenticated user. Created on first AI reply and
+        reused thereafter. Holds the user-side conversation state.
+
+    ChatMessage
+        Individual turns within a ``ChatConversation``. ``role`` is
+        ``user`` or ``model``. The ``provider`` / ``model`` columns on
+        ``model`` turns record which provider answered, so admins can
+        audit provider usage per user.
+
+    ChatUsageLog
+        One row per *provider attempt* (not per user turn). A single
+        user turn can produce multiple ``ChatUsageLog`` rows when the
+        cascade falls through providers. Used for the staff usage view
+        and for provider health monitoring.
+
+SECURITY / PRIVACY:
+- Conversation content is stored only for authenticated users. Anonymous
+  users never trigger a provider call, so no ``ChatMessage`` is written
+  for them.
+- ``ChatUsageLog`` stores ``user_id`` only for authenticated users; for
+  anonymous visitors (which by design never reach the provider cascade)
+  the column is NULL.
+- ChatMessage.content is truncated to a hard cap on write so a malicious
+  history payload cannot balloon the database.
+"""
 from __future__ import annotations
 
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
+
 
 class ChatConversation(models.Model):
     """A user's running chat conversation with the assistant."""
@@ -21,6 +52,7 @@ class ChatConversation(models.Model):
     def __str__(self) -> str:  # pragma: no cover
         return f"ChatConversation(user={self.user_id})"
 
+
 class ChatMessage(models.Model):
     """A single turn (user or model) within a ``ChatConversation``."""
 
@@ -33,6 +65,7 @@ class ChatMessage(models.Model):
     )
     role = models.CharField(max_length=8, choices=ROLE_CHOICES)
     content = models.TextField()
+    # Filled only for ``model`` turns; empty for user turns.
     provider = models.CharField(max_length=32, blank=True, default="")
     model = models.CharField(max_length=128, blank=True, default="")
     created_at = models.DateTimeField(default=timezone.now)
@@ -67,6 +100,7 @@ class ChatMessage(models.Model):
         ).exclude(id__in=cutoff_ids).delete()
         return deleted
 
+
 class ChatUsageLog(models.Model):
     """One row per provider attempt — used for the staff usage view."""
 
@@ -94,6 +128,6 @@ class ChatUsageLog(models.Model):
             models.Index(fields=["-created_at"]),
         ]
 
-    def __str__(self) -> str:
+    def __str__(self) -> str:  # pragma: no cover
         status = "ok" if self.success else "fail"
         return f"ChatUsageLog({self.provider}, {status})"

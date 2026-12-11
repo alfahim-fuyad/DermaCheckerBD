@@ -1,5 +1,7 @@
+"""Internal helpers for converting dict <-> object for reports."""
 from types import SimpleNamespace
 from typing import Any
+
 
 def _to_obj(d: Any) -> Any:
     """Recursively convert a dict/list structure to SimpleNamespace/list-of-obj
@@ -11,6 +13,7 @@ def _to_obj(d: Any) -> Any:
     if isinstance(d, list):
         return [_to_obj(v) for v in d]
     return d
+
 
 def hydrate(d: Any) -> Any:
     """Public alias for _to_obj."""

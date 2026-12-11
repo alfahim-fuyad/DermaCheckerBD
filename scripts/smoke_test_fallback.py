@@ -1,7 +1,25 @@
+"""Smoke test for the multi-provider AI fallback cascade.
+
+This is NOT a Django test case — it's a standalone script that exercises
+the cascade with patched provider classes to prove:
+
+1. The cascade tries Gemini first.
+2. On Gemini rate-limit failure, it sets a cooldown and falls through
+   to Groq.
+3. On Groq failure, it falls through to OpenRouter.
+4. When every provider fails, it returns the canned reply.
+5. Usage logs are written for every attempt.
+6. Cooldowns prevent the cascade from retrying a just-failed provider.
+
+Run it with:
+    DJANGO_SETTINGS_MODULE=smoke_test_settings python manage.py shell \
+        -c "exec(open('scripts/smoke_test_fallback.py').read())"
+"""
 from unittest.mock import patch
 
 from django.test.utils import setup_databases
 from django.test.runner import DiscoverRunner
+
 
 def main():
     runner = DiscoverRunner(verbosity=0)
@@ -125,6 +143,7 @@ def main():
     print(f"    usage logs (all failures): {ChatUsageLog.objects.count()}")
     print("    PASS\n")
 
+    # --- Test 5: Bengali canned reply uses Bengali text ---
     print("[5] Bengali canned reply")
     result = FallbackChatService.chat(
         history=[], user_message="কিছু জানতে চাই", language="bn",
@@ -137,6 +156,7 @@ def main():
 
     print("=== All smoke tests passed ===")
     runner.teardown_databases(old_config)
+
 
 if __name__ == "__main__":
     main()

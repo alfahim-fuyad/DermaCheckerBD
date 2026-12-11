@@ -1,3 +1,19 @@
+"""
+SimilarCasesService: modular image-similarity explorer.
+
+This is a STUB. To make this feature real, you need:
+1. A reference image dataset (HAM10000 or similar) saved under
+   settings.SIMILAR_CASES_REFERENCE_DIR.
+2. Pre-computed image embeddings for that dataset (e.g., from a ResNet50,
+   EfficientNet, or CLIP backbone).
+3. A vector index (FAISS, scikit-learn BallTree, or just a numpy matrix + cosine).
+
+When settings.SIMILAR_CASES_ENABLED is False, the views return a "feature not
+configured" page. This avoids pulling in heavy deps when no dataset is present.
+
+Drop-in plan: replace `_compute_embedding()` and `search()` with a real
+embedding model. The view layer stays the same.
+"""
 from __future__ import annotations
 
 import hashlib
@@ -12,11 +28,12 @@ from django.conf import settings
 
 logger = logging.getLogger(__name__)
 
+
 @dataclass(frozen=True)
 class SimilarCase:
     image_id: str
-    label: str
-    similarity: float
+    label: str  # dataset label (NOT a confirmed diagnosis for the user)
+    similarity: float  # 0..1
     thumbnail_url: str = ""
 
     def as_dict(self) -> dict:
@@ -26,6 +43,7 @@ class SimilarCase:
             "similarity": round(self.similarity, 3),
             "thumbnail_url": self.thumbnail_url,
         }
+
 
 class SimilarCasesService:
     """Stub service. Returns no real matches unless a dataset is configured."""
@@ -49,6 +67,7 @@ class SimilarCasesService:
         #   return [SimilarCase(image_id=ref_ids[i], label=ref_labels[i], similarity=float(sims[i])) for i in top]
         # ---------------------------------------------------------------------
 
+        # Until then: deterministic hash-based "matches" so the UI shows something.
         h = hashlib.sha1(np.asarray(image.convert("RGB")).tobytes()).digest()
         rng = np.random.default_rng(int.from_bytes(h[:4], "big"))
         return [
@@ -56,7 +75,7 @@ class SimilarCasesService:
                 image_id=f"ref_{i:04d}",
                 label=rng.choice(["nv", "mel", "bkl", "bcc", "akiec", "df", "vasc"]),
                 similarity=float(rng.uniform(0.4, 0.95)),
-                thumbnail_url="",
+                thumbnail_url="",  # populated by view when ref dir exists
             )
             for i in range(top_k)
         ]

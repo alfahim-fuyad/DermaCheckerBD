@@ -1,3 +1,22 @@
+"""
+ImageQualityService: Smart Photo Guide.
+
+Lightweight, dependency-light image-quality checks BEFORE prediction.
+
+Checks performed:
+- Blurriness (Laplacian variance via OpenCV)
+- Brightness (mean pixel intensity)
+- Overexposure / underexposure (clipped-pixel ratio)
+- Resolution (min dimension below threshold)
+- Aspect ratio / framing (extreme aspect ratios flagged)
+- Lesion plausibility ("is this even a skin photo?") — a coarse colour-distribution
+  heuristic. NOT a real OOD detector; see WrongInputService for the
+  pluggable extension point.
+
+IMPORTANT: The image-quality score is a heuristic, NOT a medical suitability
+certificate. A high score does not mean the photo is medically suitable for
+diagnosis. We communicate this clearly in the UI and PDF.
+"""
 from __future__ import annotations
 
 import io
@@ -13,6 +32,7 @@ from django.conf import settings
 
 logger = logging.getLogger(__name__)
 
+
 @dataclass(frozen=True)
 class QualityCheck:
     name: str
@@ -22,9 +42,10 @@ class QualityCheck:
     message: str = ""
     suggestion: str = ""
 
+
 @dataclass(frozen=True)
 class ImageQualityReport:
-    overall_score: float
+    overall_score: float  # 0..100
     suitable: bool
     checks: list = field(default_factory=list)
     suggestions: list = field(default_factory=list)
@@ -49,6 +70,7 @@ class ImageQualityReport:
             "image_size": list(self.image_size),
         }
 
+
 class ImageQualityService:
     """Static methods — no state needed."""
 
@@ -71,7 +93,7 @@ class ImageQualityService:
 
         w, h = image.size
         arr = np.asarray(image, dtype=np.uint8)
-        arr_bgr = arr[:, :, ::-1]
+        arr_bgr = arr[:, :, ::-1]  # PIL is RGB; OpenCV wants BGR
         gray = cv2.cvtColor(arr_bgr, cv2.COLOR_BGR2GRAY)
 
         checks = []
@@ -84,7 +106,7 @@ class ImageQualityService:
             res_msg = f"Too small: {w}x{h}px (need ≥{cls.THRESHOLDS['min_dim']}px on the short side)."
             res_sug = "Move closer or use a higher-resolution camera."
         elif max_dim > cls.THRESHOLDS["max_dim"]:
-            res_pass = True
+            res_pass = True  # not a hard fail, just a note
             res_msg = f"Very large: {w}x{h}px. Will be downscaled internally."
             res_sug = ""
         else:
@@ -215,6 +237,7 @@ class ImageQualityService:
         r = rgb_arr[:, :, 0].astype(int)
         g = rgb_arr[:, :, 1].astype(int)
         b = rgb_arr[:, :, 2].astype(int)
+        # Classic RGB skin heuristic
         cond1 = (r > 95) & (g > 40) & (b > 20)
         cond2 = (np.maximum(np.maximum(r, g), b) - np.minimum(np.minimum(r, g), b)) > 15
         cond3 = np.abs(r - g) > 15

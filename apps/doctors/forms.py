@@ -2,6 +2,7 @@ from django import forms
 
 from apps.predictor.models import PredictionRecord
 
+
 class ReviewUpdateForm(forms.ModelForm):
     class Meta:
         model = PredictionRecord

@@ -17,6 +17,7 @@
       </a>
     </header>
 
+    <!-- Stats -->
     <div class="row g-3 mb-4">
       <div class="col-6 col-lg-3">
         <div class="app-card h-100">
@@ -48,6 +49,7 @@
       </div>
     </div>
 
+    <!-- Charts row -->
     <div class="row g-4 mb-4">
       <div class="col-lg-7">
         <div class="app-card h-100 dashboard-chart-card">
@@ -92,6 +94,7 @@
       </div>
     </div>
 
+    <!-- Quick actions -->
     <div class="app-card mb-4">
       <h2 class="h5 mb-3"><i data-lucide="zap" style="width:18px;height:18px;" class="me-2"></i><span data-i18n="dash.quick_actions">Quick actions</span></h2>
       <div class="row g-2">
@@ -107,6 +110,7 @@
       </div>
     </div>
 
+    <!-- Recent activity -->
     <div class="app-card">
       <div class="d-flex justify-content-between align-items-center mb-3">
         <h2 class="h5 mb-0"><i data-lucide="activity" style="width:18px;height:18px;" class="me-2"></i><span data-i18n="dash.recent_activity">Recent activity</span></h2>
@@ -157,9 +161,10 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer crossorigin="anonymous"></script>
 {{ daily_counts|json_script:"dashboard-daily-counts" }}
 {{ class_distribution|json_script:"dashboard-class-distribution" }}
-<script>  document.addEventListener('DOMContentLoaded', function () {
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
     var daily = JSON.parse(document.getElementById('dashboard-daily-counts').textContent);
-
+    // Chart.js needs JS values, not Python dicts. Convert dates to short labels.
     var labels = daily.map(function (d) {
       var parts = d.date.split('-').map(Number);
       var dt = new Date(parts[0], parts[1] - 1, parts[2]);

@@ -1,9 +1,11 @@
+"""Smoke test: cascade deadline + deferred DB writes."""
 import time
 from unittest.mock import patch
 
 from django.test.utils import setup_databases
 from django.test.runner import DiscoverRunner
 from django.db import transaction
+
 
 def main():
     runner = DiscoverRunner(verbosity=0)
@@ -27,7 +29,7 @@ def main():
     # Simulate Gemini taking 5 seconds (under the 15s deadline, but
     # proves the cascade waits for the configured timeout).
     def slow_gemini(**kw):
-        time.sleep(0.3)
+        time.sleep(0.3)  # 300ms — fast for the test
         return ProviderResult(
             text="Slow Gemini reply", provider="gemini",
             model="gemini-2.0-flash", latency_ms=300,
@@ -74,6 +76,7 @@ def main():
     print(f"    attempts: {[a['provider'] for a in result.attempts]}")
     print("    PASS\n")
 
+    # --- 3. Deferred DB writes ---
     CooldownTracker.clear()
     ChatUsageLog.objects.all().delete()
     print("[3] Deferred DB writes: ChatUsageLog appears after commit")
@@ -91,8 +94,10 @@ def main():
                 history=[], user_message="hi", language="en",
                 is_authenticated=True, user=user,
             )
+            # Before commit: no usage log yet (deferred).
             before = ChatUsageLog.objects.count()
             before_msgs = ChatMessage.objects.count()
+        # After the atomic block exits, on_commit fires.
         after = ChatUsageLog.objects.count()
         after_msgs = ChatMessage.objects.count()
     print(f"    usage logs before commit={before}, after commit={after}")
@@ -105,6 +110,7 @@ def main():
 
     print("=== All deadline + deferral smoke tests passed ===")
     runner.teardown_databases(old_config)
+
 
 if __name__ == "__main__":
     main()

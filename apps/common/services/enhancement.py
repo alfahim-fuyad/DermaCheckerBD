@@ -1,3 +1,23 @@
+"""Image enhancement service: apply mild, reversible preprocessing.
+
+The goal is to surface what the model sees (resized + preprocessed pixels)
+and, when the image-quality service flags mild under-exposure or low
+contrast, apply a *gentle* enhancement so the user can see the original
+versus the input the model actually consumes.
+
+CRITICAL GUARDRAILS:
+  - The original image is ALWAYS preserved separately. Enhancement is
+    non-destructive — we never replace the user's upload in-place.
+  - Aggressive enhancement can change lesion appearance and bias the
+    prediction. We only apply mild CLAHE / gamma correction and never
+    sharpen, denoise, or inpaint.
+  - Enhancement does NOT improve diagnostic accuracy. We never claim
+    that enhancement makes the prediction more correct. Its purpose is
+    purely to give the model a more standardised input when the upload
+    is slightly dark or low-contrast.
+  - Enhancement is opt-in: the photo guide offers the enhanced image as an
+    optional direct hand-off to prediction; the original remains unchanged.
+"""
 from __future__ import annotations
 
 import logging
@@ -10,10 +30,12 @@ from PIL import Image, ImageEnhance, ImageOps
 
 logger = logging.getLogger(__name__)
 
+
 @dataclass(frozen=True)
 class EnhancementReport:
-    applied: bool
+    applied: bool                       # was any enhancement applied?
     operations: list = field(default_factory=list)
+    # Each operation: {"name": str, "params": dict, "reason": str}
     brightness_before: Optional[float] = None
     brightness_after: Optional[float] = None
     contrast_before: Optional[float] = None
@@ -28,6 +50,7 @@ class EnhancementReport:
             "contrast_before":   round(self.contrast_before, 2)   if self.contrast_before   is not None else None,
             "contrast_after":    round(self.contrast_after, 2)    if self.contrast_after    is not None else None,
         }
+
 
 class ImageEnhancementService:
     """Mild, non-destructive image enhancement.
@@ -95,6 +118,7 @@ class ImageEnhancementService:
         c_after_brightness = cls.assess_contrast(out)
         if c_after_brightness < contrast_min:
             arr = np.asarray(out, dtype=np.uint8)
+            # PIL is RGB; OpenCV wants BGR
             arr_bgr = arr[:, :, ::-1]
             lab = cv2.cvtColor(arr_bgr, cv2.COLOR_BGR2LAB)
             l, a, b = cv2.split(lab)
@@ -111,6 +135,7 @@ class ImageEnhancementService:
             })
 
         # When no enhancement fired, ``out`` is pixel-identical to the input,
+        # so re-measuring would return the same numbers.
         if ops:
             b_after = cls.assess_brightness(out)
             c_after = cls.assess_contrast(out)
@@ -124,3 +149,4 @@ class ImageEnhancementService:
             contrast_before=c_before,
             contrast_after=c_after,
         )
+

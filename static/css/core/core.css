@@ -231,6 +231,9 @@
 .how-step-title { font-size: 1.15rem; font-weight: 700; margin-bottom: 0.5rem; }
 .how-step-desc  { color: var(--text-muted); font-size: 0.95rem; }
 
+/* ------------------------------------------------------------------ */
+/* Privacy page: at-a-glance list and backend-privacy note            */
+/* ------------------------------------------------------------------ */
 .privacy-glance li {
   display: flex;
   align-items: flex-start;
@@ -258,6 +261,9 @@
 }
 .privacy-infra-note strong { color: var(--primary-dark); }
 
+/* ------------------------------------------------------------------ */
+/* About page: CTA row, limitations list and privacy card             */
+/* ------------------------------------------------------------------ */
 .about-cta-row {
   display: flex;
   flex-wrap: wrap;

@@ -1,3 +1,8 @@
+"""Lesion Follow-up Tracker views.
+
+Privacy contract: every view requires login. Records are strictly scoped to the
+requesting user. There is no way to view another user's records.
+"""
 from __future__ import annotations
 
 import io
@@ -24,15 +29,18 @@ logger = logging.getLogger(__name__)
 ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp"}
 MAX_BYTES = 10 * 1024 * 1024
 
+
 def _feedback(request, level, english, bangla):
     message = bangla if getattr(request, "LANGUAGE_CODE", "en").startswith("bn") else english
     getattr(messages, level)(request, message)
+
 
 @login_required
 def index_view(request):
     """List the user's lesion records."""
     records = LesionRecord.objects.filter(user=request.user).order_by("-created_at")
     return render(request, "tracker/index.html", {"records": records})
+
 
 @login_required
 @require_http_methods(["GET", "POST"])
@@ -94,12 +102,14 @@ def create_view(request):
 
     return render(request, "tracker/create.html")
 
+
 @login_required
 def detail_view(request, lesion_id: str):
     """Show timeline of photos."""
     record = get_object_or_404(LesionRecord, lesion_id=lesion_id, user=request.user)
     photos = record.photos.all().order_by("captured_at", "created_at")
     return render(request, "tracker/detail.html", {"record": record, "photos": photos})
+
 
 @login_required
 @require_http_methods(["POST"])
@@ -148,11 +158,13 @@ def add_photo_view(request, lesion_id: str):
     _feedback(request, "success", "Photo added.", "ছবি যোগ করা হয়েছে।")
     return redirect("tracker:detail", lesion_id=lesion_id)
 
+
 @login_required
 @require_http_methods(["GET", "POST"])
 def delete_view(request, lesion_id: str):
     record = get_object_or_404(LesionRecord, lesion_id=lesion_id, user=request.user)
     if request.method == "POST":
+        # Image files removed via storage
         for photo in record.photos.all():
             if photo.image:
                 photo.image.delete(save=False)
@@ -160,6 +172,7 @@ def delete_view(request, lesion_id: str):
         _feedback(request, "success", "Lesion record deleted.", "লেসন রেকর্ড মুছে ফেলা হয়েছে।")
         return redirect("tracker:index")
     return render(request, "tracker/confirm_delete.html", {"record": record})
+
 
 @login_required
 @require_http_methods(["POST"])
@@ -172,6 +185,7 @@ def delete_photo_view(request, lesion_id: str, photo_id: int):
     _feedback(request, "success", "Photo removed.", "ছবি সরানো হয়েছে।")
     return redirect("tracker:detail", lesion_id=lesion_id)
 
+
 @login_required
 def summary_pdf_view(request, lesion_id: str):
     """Generate a PDF summary of a lesion tracking record."""
@@ -179,6 +193,7 @@ def summary_pdf_view(request, lesion_id: str):
     photos = record.photos.all().order_by("captured_at", "created_at")
 
     # Build a minimal PDF (text-only, no images) to avoid heavy PIL image embedding
+    # in the reportlab canvas. The PDF service is reused with a stub prediction.
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.units import mm
     from reportlab.lib import colors

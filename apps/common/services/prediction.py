@@ -1,3 +1,16 @@
+"""
+PredictionService: pluggable skin-lesion classifier.
+
+Backends:
+- 'keras' (default): the supplied fine-tuned ResNet50 Keras model.
+- 'mock': deterministic hash-based probabilities over the 7 HAM10000 classes.
+  Used when no real model weights are available. Same input -> same output, so the
+  AI Reliability Check can be meaningfully demonstrated.
+- 'onnx': load an ONNX model (requires onnxruntime; not bundled).
+
+The model is loaded once per process, on its first prediction, and reused for
+every request — never reloaded per request.
+"""
 from __future__ import annotations
 
 import hashlib
@@ -16,6 +29,7 @@ from django.conf import settings
 
 logger = logging.getLogger(__name__)
 
+
 def confidence_to_fraction(value) -> float:
     """Normalize decimal (0..1) and percentage (0..100) confidence values.
 
@@ -32,11 +46,12 @@ def confidence_to_fraction(value) -> float:
         confidence /= 100.0
     return min(1.0, max(0.0, confidence))
 
+
 # --- Class metadata ---
 
 CLASS_NAMES: Dict[str, str] = settings.HAM10000_CLASS_NAMES
 CLASS_CATEGORIES: Dict[str, str] = settings.HAM10000_CLASS_CATEGORY
-CLASS_ORDER: List[str] = settings.ML_MODEL_CLASSES
+CLASS_ORDER: List[str] = settings.ML_MODEL_CLASSES  # must match the trained model's output order
 
 CLASS_METADATA: List[dict] = [
     {
@@ -47,6 +62,7 @@ CLASS_METADATA: List[dict] = [
     for code in CLASS_ORDER
 ]
 
+
 @dataclass(frozen=True)
 class PredictionResult:
     """Immutable single-image prediction output."""
@@ -54,10 +70,10 @@ class PredictionResult:
     predicted_class: str  # short code, e.g. 'mel'
     predicted_name: str   # full medical name
     category: str         # 'benign' | 'malignant' | 'pre malignant'
-    confidence: float
+    confidence: float     # max softmax probability, 0..1
     probabilities: Dict[str, float] = field(default_factory=dict)
     backend: str = "mock"
-    image_quality_score: Optional[float] = None
+    image_quality_score: Optional[float] = None  # populated by caller if available
     input_size: int = 224
 
     def as_dict(self) -> dict:
@@ -71,16 +87,20 @@ class PredictionResult:
             "input_size": self.input_size,
         }
 
+
 # --- Exceptions ---
 
 class PredictionError(Exception):
     """Raised when the model cannot produce a prediction."""
 
+
 class ModelNotLoadedError(PredictionError):
     pass
 
+
 class InvalidImageError(PredictionError):
     pass
+
 
 # --- Preprocessing ---
 
@@ -125,6 +145,7 @@ def preprocess_image(image: Image.Image, target_size: Optional[int] = None) -> n
     arr = np.asarray(image, dtype=np.float32) / 255.0
     return arr
 
+
 # --- Backend implementations ---
 
 class _MockBackend:
@@ -154,7 +175,7 @@ class _MockBackend:
         # Build a class-aligned prior that favors 'nv' (most common class in HAM10000)
         # plus image-dependent noise on top.
         base_logits = np.array(
-            [-0.4, -0.2, -0.1, -1.2, 0.2, 1.6, -1.0],
+            [-0.4, -0.2, -0.1, -1.2, 0.2, 1.6, -1.0],  # nv is biased high
             dtype=np.float32,
         )
         noise = np.array([(b - 128) / 128.0 for b in seeds], dtype=np.float32) * 1.2
@@ -169,6 +190,7 @@ class _MockBackend:
         probs = exp / exp.sum()
         out = {klass: float(p) for klass, p in zip(CLASS_ORDER, probs)}
         return out
+
 
 class _KerasBackend:
     """CPU inference backend for the supplied fine-tuned ResNet50 Keras model."""
@@ -289,6 +311,7 @@ class _KerasBackend:
             for klass, probability in zip(CLASS_ORDER, probabilities)
         }
 
+
 class _ONNXBackend:
     """TODO: implement when user provides an ONNX model."""
     backend_name = "onnx"
@@ -300,8 +323,9 @@ class _ONNXBackend:
             "_ONNXBackend.predict to wire it in."
         )
 
-    def predict(self, arr: np.ndarray) -> Dict[str, float]:
+    def predict(self, arr: np.ndarray) -> Dict[str, float]:  # pragma: no cover
         raise NotImplementedError
+
 
 class _NamedBytesIO(io.BytesIO):
     """A BytesIO that exposes ``.name`` and ``.content_type`` so the
@@ -318,6 +342,7 @@ class _NamedBytesIO(io.BytesIO):
         super().__init__(*args, **kwargs)
         self.name = name
         self.content_type = content_type
+
 
 class _APIBackend:
     """Forwards every prediction request to an external FastAPI service.
@@ -343,8 +368,8 @@ class _APIBackend:
         # Import lazily so Django check / migrate can run even if
         # `requests` is not yet installed (helpful for first-time setup).
         try:
-            import requests
-        except ImportError as exc:
+            import requests  # noqa: F401
+        except ImportError as exc:  # pragma: no cover - environment issue
             raise ModelNotLoadedError(
                 "ML_MODEL_BACKEND=api requires the `requests` package. "
                 "Run: pip install requests"
@@ -387,6 +412,9 @@ class _APIBackend:
         pil.save(buf, format="JPEG", quality=95)
         buf.seek(0)
         return self.predict_file(buf)
+
+
+# --- Public service ---
 
 class PredictionService:
     """
@@ -433,6 +461,7 @@ class PredictionService:
                     cls._backend_name = "onnx"
                 elif backend_choice == "api":
                     # Forward predictions to a FastAPI service.
+                    # See apps/common/services/ai_api.py for the wire contract.
                     cls._backend = _APIBackend()
                     cls._backend_name = "api"
                 else:
@@ -598,6 +627,7 @@ class PredictionService:
         except (TypeError, ValueError):
             # If the API omits confidence, fall back to the probability
             # of the predicted class in the probabilities dict. We log
+            # this so it's visible but not silently fabricated.
             logger.warning(
                 "API response missing valid 'confidence'; falling back to "
                 "probabilities[%s] = %s",
@@ -620,6 +650,7 @@ class PredictionService:
         except (TypeError, ValueError):
             input_size = settings.ML_MODEL_INPUT_SIZE
 
+        # --- Consistency check: flag (do NOT silently fix) mismatches ---
         argmax_class = max(probabilities, key=probabilities.get)
         if argmax_class != predicted_class:
             logger.warning(

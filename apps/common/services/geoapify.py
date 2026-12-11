@@ -1,3 +1,34 @@
+"""Geoapify Places + Geocoding API client.
+
+Used by the "Nearby Doctors & Hospitals" feature in apps/doctors/.
+
+Design goals
+------------
+- The API key is read from settings.GEOAPIFY_API_KEY and is NEVER passed
+  back to the browser in any Django response, template, or AJAX payload.
+- Both endpoints (Places + Geocoding) share a single ``requests`` session
+  with a per-call timeout.
+- A short-lived Django cache (LocMemCache in dev, Redis/Memcached in
+  production) reduces repeated calls when a user clicks the same search
+  twice within a few minutes.
+- Coordinates and radius are validated server-side before any API call
+  is made. Invalid inputs raise ``GeoapifyError`` with a user-facing
+  message — the view catches it and returns a 400.
+- The response is normalised into a flat list of facility dicts with
+  safe field access (``.get`` everywhere) so a missing ``phone`` or
+  ``address_line2`` never crashes the renderer.
+- "Specialist" tagging is conservative: we only label a facility as a
+  dermatologist when Geoapify returns the
+  ``healthcare.clinic_or_praxis.dermatology``
+  category, OR the underlying OSM raw tags contain ``speciality``
+  mentioning dermatology. Otherwise we surface a clear disclaimer that
+  the user should call the facility to confirm dermatology services.
+
+Rate limits
+-----------
+Geoapify's free tier allows 3000 requests/day. The cache + 20-result
+cap keep us well under that for typical university-capstone traffic.
+"""
 from __future__ import annotations
 
 import logging
@@ -37,6 +68,7 @@ DEFAULT_RADIUS_KM = 5
 # Cache key prefix used for both geocode and places results.
 _CACHE_PREFIX = "geoapify:v1"
 
+
 class GeoapifyError(Exception):
     """Raised on any Geoapify-related failure (missing key, invalid
     input, network error, non-2xx response, malformed JSON).
@@ -46,9 +78,8 @@ class GeoapifyError(Exception):
     key is embedded — only a short summary.
     """
 
-# ---------------------------------------------------------------------------
+
 # Coordinate + radius validation
-# ---------------------------------------------------------------------------
 def _validate_lat(lat: Any) -> float:
     try:
         v = float(lat)
@@ -58,6 +89,7 @@ def _validate_lat(lat: Any) -> float:
         raise GeoapifyError("Latitude is out of the supported range.")
     return v
 
+
 def _validate_lon(lon: Any) -> float:
     try:
         v = float(lon)
@@ -66,6 +98,7 @@ def _validate_lon(lon: Any) -> float:
     if not math.isfinite(v) or v < LON_MIN or v > LON_MAX:
         raise GeoapifyError("Longitude is out of the supported range.")
     return v
+
 
 def _validate_radius_km(radius_km: Any) -> int:
     try:
@@ -78,6 +111,7 @@ def _validate_radius_km(radius_km: Any) -> int:
         )
     return v
 
+
 def _require_api_key() -> str:
     key = (getattr(settings, "GEOAPIFY_API_KEY", "") or "").strip()
     if not key:
@@ -86,10 +120,9 @@ def _require_api_key() -> str:
         )
     return key
 
-# ---------------------------------------------------------------------------
+
 # Haversine distance (km) — used as a fallback when Geoapify's
 # ``distance`` field is missing (which happens for some POIs).
-# ---------------------------------------------------------------------------
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     """Great-circle distance in km between two WGS84 points."""
     r = 6371.0088
@@ -100,9 +133,8 @@ def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     a = math.sin(dphi / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dlmb / 2) ** 2
     return 2 * r * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
-# ---------------------------------------------------------------------------
+
 # Response normalisation
-# ---------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Facility:
     """Flat, JSON-serialisable view of one Geoapify Places feature."""
@@ -144,6 +176,7 @@ class Facility:
             "place_id": self.place_id,
         }
 
+
 def _safe_str(value: Any) -> str:
     if value is None:
         return ""
@@ -151,6 +184,7 @@ def _safe_str(value: Any) -> str:
         return str(value)
     except Exception:
         return ""
+
 
 def _normalise_feature(
     feature: Dict[str, Any],
@@ -273,9 +307,8 @@ def _normalise_feature(
         place_id=_safe_str(props.get("place_id")),
     )
 
-# ---------------------------------------------------------------------------
+
 # Places API (nearby hospitals / clinics / dermatologists)
-# ---------------------------------------------------------------------------
 def _places_cache_key(lat: float, lon: float, radius_km: int,
                        dermatologists_only: bool) -> str:
     # Round to 4 decimal places (~11 m at the equator) so two searches
@@ -286,6 +319,7 @@ def _places_cache_key(lat: float, lon: float, radius_km: int,
         f"{_CACHE_PREFIX}:places:"
         f"{lat:.4f}:{lon:.4f}:{radius_km}:{int(dermatologists_only)}"
     )
+
 
 def search_nearby(
     latitude: float,
@@ -408,6 +442,7 @@ def search_nearby(
         if normalised is None:
             continue
         # Reuse the last-seen attribution so we can show it once in
+        # the UI footer. They are all OSM-sourced in practice.
         if normalised.attribution:
             attribution = normalised.attribution
         facilities.append(normalised)
@@ -432,13 +467,15 @@ def search_nearby(
         try:
             cache.set(cache_key, result, settings.GEOAPIFY_CACHE_TTL)
         except Exception:
+            # Cache failure must never break the user's search.
             logger.debug("Geoapify cache set failed (non-fatal).")
     return result
 
-# ---------------------------------------------------------------------------
+
 # Geocoding API (area name -> coordinates)
 def _geocode_cache_key(query: str) -> str:
     return f"{_CACHE_PREFIX}:geocode:{query.strip().lower()[:128]}"
+
 
 def geocode(query: str, skip_cache: bool = False) -> Dict[str, Any]:
     """Convert a free-text area / city name to a lat/lon pair.
@@ -507,6 +544,7 @@ def geocode(query: str, skip_cache: bool = False) -> Dict[str, Any]:
         raise GeoapifyError("The geocoding service returned an invalid response.") from exc
 
     # Geoapify geocode /search returns either a list (format=json) or
+    # an object with ``results`` (default format). Support both.
     results = data.get("results") if isinstance(data, dict) else data
     if not isinstance(results, list):
         results = []
@@ -541,6 +579,7 @@ def geocode(query: str, skip_cache: bool = False) -> Dict[str, Any]:
         except Exception:
             logger.debug("Geoapify geocode cache set failed (non-fatal).")
     return result
+
 
 def is_configured() -> bool:
     """True when a Geoapify key is set."""

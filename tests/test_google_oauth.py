@@ -1,3 +1,18 @@
+"""Google Sign-In (django-allauth) tests.
+
+Verifies, without real Google credentials (the OAuth2 token exchange and
+the userinfo call are mocked):
+
+1. The Google button renders on the existing login/signup pages only when
+   the env credentials are configured.
+2. Existing username/password authentication keeps working unchanged.
+3. A new Google user is created automatically (with an unusable password,
+   profile name copied and a PatientProfile row).
+4. A Google login whose e-mail matches an existing local account is linked
+   to that account — no duplicate user, history stays attached.
+5. An UNVERIFIED e-mail is never auto-linked (secure by design).
+6. Cancelling the Google consent screen is handled gracefully.
+"""
 from unittest import mock
 from urllib.parse import parse_qs, urlparse
 
@@ -28,6 +43,7 @@ GOOGLE_OAUTH_SETTINGS = {
 GOOGLE_USERINFO = "https://www.googleapis.com/oauth2/v2/userinfo"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"
 
+
 class FakeResponse:
     """Minimal requests.Response stand-in for allauth's OAuth2Client."""
 
@@ -41,6 +57,7 @@ class FakeResponse:
 
     def json(self):
         return self._payload
+
 
 def fake_google_session(userinfo):
     """A requests.Session mock that answers allauth's two outgoing calls.
@@ -64,6 +81,7 @@ def fake_google_session(userinfo):
     session.get.side_effect = fake_get
     return session
 
+
 def oauth_settings(**kwargs):
     """override_settings helper with Google credentials configured."""
     return override_settings(
@@ -71,6 +89,7 @@ def oauth_settings(**kwargs):
         SOCIALACCOUNT_PROVIDERS=GOOGLE_OAUTH_SETTINGS,
         **kwargs,
     )
+
 
 def complete_google_login(self, userinfo, next_url=None):
     """Drive the full OAuth handshake against mocked Google endpoints.
@@ -92,6 +111,7 @@ def complete_google_login(self, userinfo, next_url=None):
         return_value=session,
     ):
         return self.client.get(callback)
+
 
 @oauth_settings()
 class GoogleButtonTests(TestCase):
@@ -128,6 +148,7 @@ class GoogleButtonTests(TestCase):
         self.assertIn("client_id=test-client-id", location)
         self.assertIn("oauth%2Fgoogle%2Flogin%2Fcallback", location)
 
+
 class PasswordAuthRegressionTests(TestCase):
     """Email/password authentication keeps working exactly as before."""
 
@@ -157,6 +178,7 @@ class PasswordAuthRegressionTests(TestCase):
             User.objects.get(username="newlocal").has_usable_password()
         )
 
+
 @oauth_settings()
 class NewGoogleUserTests(TestCase):
     """A brand-new Google user gets an account automatically."""
@@ -183,7 +205,7 @@ class NewGoogleUserTests(TestCase):
         user = User.objects.get(email="rabbi.new@gmail.com")
         self.assertEqual(user.first_name, "Rabbi")
         self.assertEqual(user.last_name, "Hasan")
-        self.assertFalse(user.has_usable_password())
+        self.assertFalse(user.has_usable_password())  # Google-only account
         self.assertTrue(
             SocialAccount.objects.filter(user=user, provider="google").exists()
         )
@@ -206,6 +228,7 @@ class NewGoogleUserTests(TestCase):
         self.client.force_login(user)
         self.assertEqual(self.client.get(reverse("account_dashboard")).status_code, 200)
         self.assertEqual(self.client.get(reverse("account_profile")).status_code, 200)
+
 
 @oauth_settings()
 class ExistingEmailTests(TestCase):
@@ -279,6 +302,7 @@ class ExistingEmailTests(TestCase):
         # And no duplicate account was created either.
         self.assertEqual(User.objects.count(), 1)
 
+
 @oauth_settings()
 class CancelledConsentTests(TestCase):
     """Cancelling on Google's consent screen lands on a branded page."""
@@ -297,10 +321,11 @@ class CancelledConsentTests(TestCase):
         followed = self.client.get(response["Location"])
         self.assertEqual(followed.status_code, 200)
         body = followed.content.decode()
-        self.assertIn("DermaCheckerBD", body)
+        self.assertIn("DermaCheckerBD", body)  # branding intact
 
     def test_oauth_error_renders_branded_error_page(self):
         # Any other OAuth error renders our socialaccount/authentication_error
+        # override (allauth deliberately serves it with HTTP 401).
         response = self.client.get(reverse("google_callback") + "?error=server_error")
         self.assertEqual(response.status_code, 401)
         body = response.content.decode()

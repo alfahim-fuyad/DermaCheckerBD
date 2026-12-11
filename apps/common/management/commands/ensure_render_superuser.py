@@ -1,9 +1,12 @@
+"""Create the configured Render superuser once, without changing existing users."""
+
 import os
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
+
 
 class Command(BaseCommand):
     help = "Create a superuser from Render environment variables if it does not exist."

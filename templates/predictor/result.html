@@ -130,7 +130,9 @@
                 </div>
               {% endfor %}
             </div>
-
+            <!-- Interactive Chart.js doughnut visualisation of the same
+                 probabilities. The bars above remain as the accessible
+                 fallback (works without JS, screen-reader friendly). -->
             <div class="report-chart-wrap mt-3">
           <canvas id="probabilityChart" height="220"
                        aria-label="Interactive doughnut chart of seven-class probabilities" data-i18n-aria="chart.doughnut_aria"
@@ -297,7 +299,8 @@
 
 {% block extra_scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer crossorigin="anonymous"></script>
-<script>  document.addEventListener('DOMContentLoaded', function () {
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
     var data = {{ probability_chart_json|safe|default:'[]' }};
     if (!window.Chart || !data.length) return;
     var palette = {

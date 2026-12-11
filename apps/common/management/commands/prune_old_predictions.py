@@ -1,3 +1,14 @@
+"""Management command: prune old prediction & tracker records.
+
+Honours the IMAGE_RETENTION_DAYS setting (0 = keep forever). Also deletes
+the linked image files via the storage API so disk/S3 usage stays bounded.
+
+Designed to be invoked by a Render cron job:
+
+    python manage.py prune_old_predictions
+
+Recommended schedule: daily at off-peak hours (e.g. 04:00 UTC).
+"""
 from __future__ import annotations
 
 import logging
@@ -12,6 +23,7 @@ from apps.predictor.models import PredictionRecord
 from apps.tracker.models import FollowUpPhoto, LesionRecord
 
 logger = logging.getLogger(__name__)
+
 
 class Command(BaseCommand):
     help = (
@@ -77,6 +89,7 @@ class Command(BaseCommand):
                         logger.warning("Failed to delete tracker photo %s: %s", p.id, e)
             old_photos.delete()
 
+        # Tracker records with no remaining photos AND older than cutoff
         old_lesions = LesionRecord.objects.filter(
             created_at__lt=cutoff, photos__isnull=True
         )

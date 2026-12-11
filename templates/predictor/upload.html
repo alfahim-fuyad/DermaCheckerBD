@@ -99,13 +99,19 @@
   </div>
 </section>
 
+<!-- Prediction loading overlay — shown when the form is submitted.
+     The browser cannot know the actual backend progress because the
+     upload POST is synchronous; we use an honest indeterminate stepper
+     that advances only through clearly-labelled stages and never
+     claims '100% complete' until the response actually arrives. -->
 {% include "predictor/_prediction_overlay.html" %}
 
 {% endblock %}
 
 {% block extra_scripts %}
 <script src="{% static 'js/image-upload.js' %}" defer></script>
-<script>  document.addEventListener('DOMContentLoaded', function () {
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
     var submitBtn = document.getElementById('submitBtn');
     var uploader = window.setupImageUpload({
       dropId: 'dropZone',
@@ -121,6 +127,10 @@
     });
     var realInput = document.getElementById('imageInput');
 
+    // Live multi-stage loading overlay. We honestly cannot know the real
+    // backend progress, so we advance the active stage on a timer — but
+    // the overlay is REMOVED the moment the browser actually navigates
+    // away (response received). We never claim "100% complete" ourselves.
     var form = document.getElementById('uploadForm');
     var overlay = document.getElementById('predictionOverlay');
     var stages = document.querySelectorAll('#predictionStages .prediction-stage');
@@ -145,7 +155,7 @@
       // the overlay disappears with the page).
       var stageDelays = [0, 1500, 3000, 5500];
       stages.forEach(function (el, i) {
-        if (i === 0) return;
+        if (i === 0) return; // stage 1 already active
         var t = setTimeout(function () {
           stages[i - 1].classList.remove('is-active');
           stages[i - 1].classList.add('is-done');
@@ -156,18 +166,24 @@
     }
 
     form.addEventListener('submit', function (e) {
-
+      // Native form submission causes a navigation, so we just show the
+      // overlay now and let the browser take over.
       if (submitted) { e.preventDefault(); return; }
       submitted = true;
       var label = document.getElementById('submitLabel');
-
+      // Capture the current translated label BEFORE we overwrite it, so we
+      // can restore it (in the user's chosen language) when the timeout
+      // fallback fires. main.js will not re-run after a 60s timer, so a
+      // hard-coded English string here would otherwise leak through the
+      // Bangla UI.
       var originalLabel = label.getAttribute('data-i18n-original') || label.textContent.trim() || 'Check image quality & analyze';
       label.textContent = window.DERMA && window.DERMA.t
         ? window.DERMA.t('predict.processing', 'Processing…')
         : 'Processing…';
       submitBtn.disabled = true;
       showOverlay();
-
+      // If the response fails to load (network error), unlock after 60s
+      // so the user can try again rather than sit on a frozen overlay.
       setTimeout(function () {
         if (submitted) {
           submitted = false;

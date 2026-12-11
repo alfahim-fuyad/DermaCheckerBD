@@ -1,3 +1,9 @@
+"""Base classes and exception hierarchy for the multi-provider chat system.
+
+Every provider (Gemini, Groq, OpenRouter) implements the same ``chat()``
+interface and raises the same family of exceptions, so the fallback
+manager can route failures uniformly.
+"""
 from __future__ import annotations
 
 import logging
@@ -6,9 +12,8 @@ from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger(__name__)
 
-# --------------------------------------------------------------------------- #
+
 # Exception hierarchy
-# --------------------------------------------------------------------------- #
 class ProviderError(Exception):
     """Base class for every provider failure.
 
@@ -29,11 +34,13 @@ class ProviderError(Exception):
         super().__init__(message or self.code)
         self.status_code = status_code
 
+
 class RateLimitError(ProviderError):
     """HTTP 429 — too many requests in the current window."""
 
     retryable = True
     code = "rate_limit"
+
 
 class QuotaExhaustedError(ProviderError):
     """Quota / billing exhausted on the provider side.
@@ -47,17 +54,20 @@ class QuotaExhaustedError(ProviderError):
     retryable = True
     code = "quota_exhausted"
 
+
 class ProviderTimeoutError(ProviderError):
     """The provider did not respond within the configured timeout."""
 
     retryable = True
     code = "timeout"
 
+
 class ProviderServerError(ProviderError):
     """5xx response from the provider (502/503/504/etc.)."""
 
     retryable = True
     code = "server_error"
+
 
 class ProviderAuthError(ProviderError):
     """401/403 — invalid or revoked API key.
@@ -69,15 +79,15 @@ class ProviderAuthError(ProviderError):
     retryable = True
     code = "auth_error"
 
+
 class ProviderUnavailableError(ProviderError):
     """The provider is not configured (missing API key or dependency)."""
 
     retryable = False
     code = "not_configured"
 
-# --------------------------------------------------------------------------- #
+
 # Data containers
-# --------------------------------------------------------------------------- #
 @dataclass
 class ChatMessage:
     """A single chat message.
@@ -86,8 +96,9 @@ class ChatMessage:
     chatbot view code can be reused without rewriting the history builder.
     """
 
-    role: str
+    role: str  # "user" | "assistant" | "system" | "model"
     content: str
+
 
 @dataclass
 class ProviderResult:
@@ -108,7 +119,7 @@ class ProviderResult:
             return None
         return (self.prompt_tokens or 0) + (self.completion_tokens or 0)
 
-# --------------------------------------------------------------------------- #
+
 # Provider interface
 class BaseAIProvider:
     """Common interface implemented by every chat provider adapter.
@@ -136,9 +147,7 @@ class BaseAIProvider:
     #: Per-request timeout (seconds). Read from settings in subclasses.
     timeout: float = 30.0
 
-    # ------------------------------------------------------------------ #
     # Public API
-    # ------------------------------------------------------------------ #
     @classmethod
     def is_configured(cls) -> bool:
         """Return True when this provider has the credentials to serve."""
@@ -161,9 +170,7 @@ class BaseAIProvider:
         """
         raise NotImplementedError
 
-    # ------------------------------------------------------------------ #
     # Helpers shared by subclasses
-    # ------------------------------------------------------------------ #
     @classmethod
     def _model(cls) -> str:
         """Return the configured model slug for this provider."""
@@ -184,6 +191,7 @@ class BaseAIProvider:
             "timeout": cls._timeout(),
         }
 
+
 def _truncate_body(body_text: str, limit: int = 300) -> str:
     """Truncate the response body for inclusion in error messages.
 
@@ -198,6 +206,7 @@ def _truncate_body(body_text: str, limit: int = 300) -> str:
     if len(collapsed) <= limit:
         return collapsed
     return collapsed[:limit] + "…"
+
 
 def classify_http_error(
     status_code: int,
@@ -220,6 +229,7 @@ def classify_http_error(
     # this is a configuration error, not a transient failure. We still
     # let the cascade try the next provider, but we don't cooldown the
     # failing provider because retrying won't help until the operator
+    # fixes the model name.
     model_not_found_markers = (
         "MODEL NOT FOUND",
         "MODEL DOES NOT EXIST",
@@ -232,7 +242,7 @@ def classify_http_error(
 
     def _make_model_not_found_error(message: str) -> ProviderError:
         err = ProviderError(message, status_code=status_code)
-        err.retryable = False
+        err.retryable = False  # config error — don't cooldown
         err.code = "model_not_found"
         return err
 
@@ -278,6 +288,7 @@ def classify_http_error(
             )
         # Other 4xx — bad request, malformed payload, content policy,
         # context length exceeded, etc. Include the body so the operator
+        # can see exactly what the provider complained about.
         err = ProviderError(
             f"{status_code} client error from provider: {body_snippet}",
             status_code=status_code,

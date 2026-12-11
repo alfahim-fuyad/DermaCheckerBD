@@ -1,3 +1,9 @@
+"""Mobile REST API views.
+
+These wrap the EXISTING services and business logic (prediction pipeline,
+chatbot access contract, Geoapify doctor search) so the Flutter app and the
+website share one backend, one database, and one AI workflow.
+"""
 from __future__ import annotations
 
 import io
@@ -65,12 +71,12 @@ logger = logging.getLogger(__name__)
 ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp"}
 MAX_BYTES = 10 * 1024 * 1024
 
+
 def _error(code: str, message: str, status_code: int) -> Response:
     return Response({"error": code, "message": message}, status=status_code)
 
-# --------------------------------------------------------------------------- #
+
 # Auth
-# --------------------------------------------------------------------------- #
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def signup_view(request):
@@ -79,6 +85,7 @@ def signup_view(request):
     user = serializer.save()
     token, _ = Token.objects.get_or_create(user=user)
     return Response({"token": token.key, "user": UserSerializer(user).data}, status=201)
+
 
 @api_view(["GET", "PUT", "PATCH"])
 @permission_classes([IsAuthenticated])
@@ -89,15 +96,15 @@ def me_view(request):
         serializer.save()
     return Response(UserSerializer(request.user).data)
 
+
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def logout_view(request):
     Token.objects.filter(user=request.user).delete()
     return Response({"detail": "logged out"})
 
-# --------------------------------------------------------------------------- #
+
 # Dashboard
-# --------------------------------------------------------------------------- #
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def dashboard_view(request):
@@ -150,15 +157,15 @@ def dashboard_view(request):
         "recent_predictions": recent_predictions,
     })
 
-# --------------------------------------------------------------------------- #
+
 # Predictions
-# --------------------------------------------------------------------------- #
 class _ApiPredictionError(Exception):
     def __init__(self, code, message, status_code=400):
         super().__init__(message)
         self.code = code
         self.message = message
         self.status_code = status_code
+
 
 def _run_prediction_pipeline(image_bytes, filename, content_type):
     """Shared skin validation + wrong-input + quality + reliability + predict.
@@ -216,6 +223,7 @@ def _run_prediction_pipeline(image_bytes, filename, content_type):
         "wrong_input_report": wrong_report.as_dict(),
     }, pil_image
 
+
 def _validate_upload(request):
     """Returns (image_bytes, filename, content_type) or raises _ApiPredictionError."""
     uploaded = request.FILES.get("image")
@@ -230,6 +238,7 @@ def _validate_upload(request):
         raise _ApiPredictionError("file_too_large", "File too large. Maximum is 10 MB.")
     return uploaded.read(), uploaded.name, uploaded.content_type
 
+
 def _save_pil_image(record, pil_image, original_name):
     buf = io.BytesIO()
     pil_image.convert("RGB").save(buf, format="JPEG", quality=92)
@@ -239,6 +248,7 @@ def _save_pil_image(record, pil_image, original_name):
         ContentFile(buf.getvalue()),
         save=False,
     )
+
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
@@ -274,6 +284,7 @@ def prediction_upload_view(request):
     record.save()
     return Response(PredictionRecordSerializer(record).data, status=201)
 
+
 def _get_owned_record(request, reference_id):
     record = PredictionRecord.objects.filter(reference_id=reference_id).first()
     if record is None:
@@ -284,6 +295,7 @@ def _get_owned_record(request, reference_id):
         return None, _error("forbidden", "This anonymous record is scoped to a web session.", 403)
     return record, None
 
+
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
 def prediction_detail_view(request, reference_id):
@@ -291,6 +303,7 @@ def prediction_detail_view(request, reference_id):
     if error:
         return error
     return Response(PredictionRecordSerializer(record).data)
+
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
@@ -327,6 +340,7 @@ def prediction_pdf_view(request, reference_id):
     response["Content-Disposition"] = f'attachment; filename="dermacheckerbd_{record.reference_id}.pdf"'
     return response
 
+
 @api_view(["DELETE"])
 @permission_classes([IsAuthenticated])
 def prediction_delete_view(request, reference_id):
@@ -340,6 +354,7 @@ def prediction_delete_view(request, reference_id):
     record.delete()
     return Response({"detail": "deleted"})
 
+
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def prediction_clear_history_view(request):
@@ -350,6 +365,7 @@ def prediction_clear_history_view(request):
             record.image.delete(save=False)
     records.delete()
     return Response({"detail": "cleared", "count": count})
+
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
@@ -382,9 +398,8 @@ def prediction_history_view(request):
         "class_filter_options": PredictionService.class_metadata(),
     })
 
-# --------------------------------------------------------------------------- #
+
 # Tracker
-# --------------------------------------------------------------------------- #
 @api_view(["GET", "POST"])
 @permission_classes([IsAuthenticated])
 def tracker_index_view(request):
@@ -415,6 +430,7 @@ def tracker_index_view(request):
     )
     return Response(LesionRecordSerializer(records, many=True).data)
 
+
 def _create_followup_photo(record, uploaded, note, captured_at):
     raw = uploaded.read()
     wrong, pil = WrongInputService.validate_bytes(raw)
@@ -431,6 +447,7 @@ def _create_followup_photo(record, uploaded, note, captured_at):
     )
     return photo
 
+
 @api_view(["GET", "DELETE"])
 @permission_classes([IsAuthenticated])
 def tracker_detail_view(request, lesion_id):
@@ -444,6 +461,7 @@ def tracker_detail_view(request, lesion_id):
         record.delete()
         return Response({"detail": "deleted"})
     return Response(LesionRecordSerializer(record).data)
+
 
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
@@ -470,6 +488,7 @@ def tracker_add_photo_view(request, lesion_id):
         return _error(e.code, e.message, e.status_code)
     return Response(FollowUpPhotoSerializer(photo).data, status=201)
 
+
 @api_view(["DELETE"])
 @permission_classes([IsAuthenticated])
 def tracker_delete_photo_view(request, lesion_id, photo_id):
@@ -483,6 +502,7 @@ def tracker_delete_photo_view(request, lesion_id, photo_id):
         photo.image.delete(save=False)
     photo.delete()
     return Response({"detail": "deleted"})
+
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
@@ -502,15 +522,15 @@ def tracker_summary_pdf_view(request, lesion_id):
         501,
     )
 
-# --------------------------------------------------------------------------- #
+
 # Chatbot
-# --------------------------------------------------------------------------- #
 def _client_language(request, data=None):
     requested = data.get("language") if isinstance(data, dict) else None
     if requested in ("bn", "en"):
         return requested
     accept = (request.headers.get("Accept-Language") or "").lower()
     return "bn" if accept.startswith("bn") else "en"
+
 
 @api_view(["GET"])
 @permission_classes([IsAuthenticated])
@@ -534,6 +554,7 @@ def chatbot_history_view(request):
         row["created_at"] = row["created_at"].isoformat()
     return Response({"messages": messages_data, "truncated": truncated})
 
+
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def chatbot_clear_view(request):
@@ -545,11 +566,13 @@ def chatbot_clear_view(request):
         pass
     return Response({"detail": "cleared"})
 
+
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def chatbot_faqs_view(request):
     language = _client_language(request)
     return Response({"faqs": list_faqs(language), "language": language})
+
 
 @api_view(["POST"])
 @permission_classes([AllowAny])
@@ -611,6 +634,7 @@ def chatbot_message_view(request):
 
     # Authenticated free-text: reuse the web view's AI cascade path via an
     # internal forwarded request (keeps one implementation of the cascade,
+    # dashboard context and staff guards).
     forwarded = HttpRequest()
     forwarded.method = "POST"
     forwarded.user = request.user
@@ -630,9 +654,8 @@ def chatbot_message_view(request):
         payload = {"reply": chatbot_views.CHATBOT_ERRORS[language]["unavailable"]}
     return Response(payload, status=response.status_code)
 
-# --------------------------------------------------------------------------- #
+
 # Doctor finder
-# --------------------------------------------------------------------------- #
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def doctor_search_view(request):
@@ -663,6 +686,7 @@ def doctor_search_view(request):
         return _error("upstream_error", msg, 502)
     return Response(result)
 
+
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def doctor_geocode_view(request):
@@ -681,9 +705,8 @@ def doctor_geocode_view(request):
         return _error("upstream_error", msg, 502)
     return Response(result)
 
-# --------------------------------------------------------------------------- #
+
 # Education
-# --------------------------------------------------------------------------- #
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def education_index_view(request):
@@ -694,6 +717,7 @@ def education_index_view(request):
         "language": language,
     })
 
+
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def education_class_detail_view(request, code):
@@ -701,6 +725,7 @@ def education_class_detail_view(request, code):
     if info is None:
         return _error("not_found", "Unknown skin lesion class.", 404)
     return Response({"info": info})
+
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
@@ -710,9 +735,8 @@ def education_article_view(request, slug):
         return _error("not_found", "Unknown article.", 404)
     return Response({"article": article})
 
-# --------------------------------------------------------------------------- #
+
 # Questionnaire (warning signs)
-# --------------------------------------------------------------------------- #
 @api_view(["POST"])
 @permission_classes([AllowAny])
 def questionnaire_view(request):
@@ -727,7 +751,7 @@ def questionnaire_view(request):
     result = evaluate(answers, language=language)
     return Response({"questions": QUESTIONS, "answers": answers, "result": result})
 
-# --------------------------------------------------------------------------- #
+
 # Class metadata (used by the analyze screen)
 @api_view(["GET"])
 @permission_classes([AllowAny])

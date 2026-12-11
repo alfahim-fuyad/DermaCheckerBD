@@ -1,3 +1,16 @@
+"""Groq provider — secondary in the fallback cascade.
+
+Groq exposes an OpenAI-compatible Chat Completions API. We use the
+``requests`` library (already a project dependency) instead of pulling
+in the ``openai`` SDK, so the cascade has zero new heavyweight deps.
+
+A module-level ``requests.Session`` reuses TCP/TLS connections across
+chatbot calls. This cuts ~200-500ms of handshake latency off every
+request after the first, which is the difference between a snappy
+chatbot and one that feels sluggish on Render's free tier.
+
+Docs: https://console.groq.com/docs/api-reference#chat
+"""
 from __future__ import annotations
 
 import logging
@@ -19,10 +32,14 @@ from .base import (
 
 logger = logging.getLogger(__name__)
 
+
 GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions"
 
+
 # Module-level shared session for HTTP keep-alive. Created lazily so the
+# process doesn't pay the requests setup cost until the first Groq call.
 _groq_session: Optional[requests.Session] = None
+
 
 def _get_session() -> requests.Session:
     """Return a shared ``requests.Session`` with HTTP keep-alive enabled.
@@ -35,11 +52,13 @@ def _get_session() -> requests.Session:
     if _groq_session is None:
         _groq_session = requests.Session()
         # Default headers; Authorization is added per-request from the
+        # live API key so a key rotation doesn't require a process restart.
         _groq_session.headers.update({
             "Content-Type": "application/json",
             "Accept": "application/json",
         })
     return _groq_session
+
 
 class GroqProvider(BaseAIProvider):
     """Groq Cloud — OpenAI-compatible chat completions."""
@@ -143,7 +162,6 @@ class GroqProvider(BaseAIProvider):
             raw={"provider": cls.name, "id": data.get("id")},
         )
 
-    # ------------------------------------------------------------------ #
     # Helpers
     @staticmethod
     def _build_messages(
@@ -163,17 +181,20 @@ class GroqProvider(BaseAIProvider):
         messages.append({"role": "user", "content": user_message})
         return messages
 
+
 def _safe_text(response) -> str:
     try:
         return response.text or ""
     except Exception:
         return ""
 
+
 def _as_int(value) -> Optional[int]:
     try:
         return int(value) if value is not None else None
     except (TypeError, ValueError):
         return None
+
 
 def _finish_reason(data: Dict[str, Any]) -> Optional[str]:
     try:

@@ -1,3 +1,4 @@
+"""Multi-image comparison views."""
 from __future__ import annotations
 
 import base64
@@ -18,11 +19,12 @@ ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp"}
 MAX_BYTES = 10 * 1024 * 1024
 MAX_IMAGES = 6
 
+
 @require_http_methods(["GET", "POST"])
 def compare_view(request):
     report = None
     error = None
-    preview_pairs = None
+    preview_pairs = None  # list of (index, base64_image)
 
     if request.method == "POST":
         files = request.FILES.getlist("images")
@@ -68,6 +70,7 @@ def compare_view(request):
                     break
                 rgb = pil.convert("RGB")
                 images_with_ids.append((f.name, rgb))
+                # Build a small base64 thumbnail for preview
                 buf = io.BytesIO()
                 rgb.resize((160, 160)).save(buf, format="JPEG", quality=80)
                 b64 = base64.b64encode(buf.getvalue()).decode("ascii")

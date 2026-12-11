@@ -1,3 +1,34 @@
+"""
+GeminiService: server-side wrapper around the multi-provider AI fallback
+cascade (Groq -> OpenRouter -> Gemini).
+
+SECURITY CONTRACT:
+- API keys are read from settings (env-driven) and NEVER exposed to the
+  frontend. The frontend never calls any provider directly; it calls our
+  Django endpoint which forwards server-side.
+- We NEVER send the user's uploaded image to any provider. Only text.
+- Per-user rate limit is enforced in the view via django_ratelimit.
+- We gracefully degrade to canned educational responses when no provider
+  is configured or every provider fails.
+
+SAFETY CONTRACT (system prompt):
+- Never claim to diagnose cancer.
+- Never promise a lesion is safe based on the model output.
+- Never recommend prescription treatment or medication.
+- Encourage prompt professional evaluation for concerning or changing lesions.
+- Treat model results as unverified information, not medical ground truth.
+
+BACKWARD COMPATIBILITY:
+- ``GeminiService.chat`` keeps the same signature and return type (string).
+  Existing tests that patch ``apps.chatbot.views.GeminiService.chat``
+  continue to work because the patch replaces this method and bypasses
+  the cascade entirely.
+- In production (not patched), ``GeminiService.chat`` delegates to
+  ``FallbackChatService.chat`` which performs the cascade. The winning
+  provider is exposed via ``GeminiService.get_last_fallback_result()``
+  (thread-local) so the chatbot view can include the provider name in
+  the response payload.
+"""
 from __future__ import annotations
 
 import logging
@@ -10,10 +41,12 @@ from django.conf import settings
 
 logger = logging.getLogger(__name__)
 
+
 # Thread-local storage for the most recent FallbackResult produced by a
 # ``GeminiService.chat`` call. Used by the chatbot view to read back which
 # provider answered without changing the chat() return type (string).
 _local = threading.local()
+
 
 GEMINI_SYSTEM_PROMPT = """You are the assistant inside DermaCheckerBD, an experimental
 skin-lesion analysis prototype. You help non-specialist users understand the meaning and
@@ -87,16 +120,20 @@ Staff access scope:
 - Do not imply that aggregate totals are a review of individual cases.
 """
 
+
 # Canned responses used when no API key is configured or the API fails.
+# These are short, safe, educational, and clearly labeled as fallbacks.
 GEMINI_UNAVAILABLE_RESPONSES = {
     "en": "AI services are temporarily unavailable. Please try again later.",
     "bn": "AI সেবাসমূহ সাময়িকভাবে অনুপলব্ধ। অনুগ্রহ করে পরে আবার চেষ্টা করুন।",
 }
 
+
 @dataclass
 class GeminiMessage:
-    role: str
+    role: str  # 'user' | 'model'
     content: str
+
 
 class GeminiService:
     _client = None
@@ -110,6 +147,7 @@ class GeminiService:
         if not settings.GEMINI_API_KEY:
             return None
         try:
+            # New SDK
             from google import genai
             from google.genai import types
             client = genai.Client(api_key=settings.GEMINI_API_KEY)
@@ -189,6 +227,7 @@ class GeminiService:
         if cls._asks_about_project_authorship(user_message):
             return PROJECT_ATTRIBUTION_RESPONSES[language]
 
+        # Delegate to the multi-provider cascade.
         from apps.common.services.ai_providers import (
             ChatMessage as ProviderChatMessage,
             FallbackChatService,

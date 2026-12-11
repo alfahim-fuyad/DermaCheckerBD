@@ -165,7 +165,8 @@
 
 {% block extra_scripts %}
 <script src="{% static 'js/image-upload.js' %}" defer></script>
-<script>  document.addEventListener('DOMContentLoaded', function () {
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
     var submit = document.getElementById('reliabilitySubmit');
     window.setupImageUpload({
       dropId: 'reliabilityDropZone',

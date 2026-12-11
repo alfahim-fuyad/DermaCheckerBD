@@ -1,8 +1,29 @@
+"""Management command: ping the chatbot endpoint to keep the Render free-tier awake.
+
+Render's free tier puts web services to sleep after 15 minutes of
+inactivity. The first request after sleep takes 30+ seconds (cold start),
+which makes the chatbot feel broken. This command pings your own health
+endpoint at a configurable interval to keep the process warm.
+
+Usage:
+    # Run forever, ping every 10 minutes (default):
+    python manage.py keep_chatbot_warm
+
+    # Ping every 5 minutes against a custom URL:
+    python manage.py keep_chatbot_warm --url https://your-app.onrender.com/healthz/ --interval 300
+
+Recommended Render setup:
+- Add a Render "Background Worker" with the same codebase + this command.
+- Or use an external uptime monitor (UptimeRobot, cron-job.org) to ping
+  /healthz/ every 10 minutes. Either approach works; the external monitor
+  is simpler and doesn't consume your free-tier worker hours.
+"""
 import time
 
 import requests
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
+
 
 class Command(BaseCommand):
     help = "Periodically ping the app's health endpoint to prevent Render free-tier sleep."

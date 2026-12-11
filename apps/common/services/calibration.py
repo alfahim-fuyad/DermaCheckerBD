@@ -1,6 +1,27 @@
+"""Calibration metrics: ECE, Brier score, reliability diagram.
+
+These metrics describe how well a model's softmax probabilities align
+with observed correctness. They are computed against a labelled
+validation set.
+
+This service is intentionally split from `ReliabilityService`:
+reliability measures per-image *stability* (does the prediction
+change under mild transforms?); calibration measures model-wide
+*trustworthiness* (does an 80% confidence mean 80% accuracy on
+similar inputs?).
+
+A labelled validation set is not wired in yet, so only the README's
+documented metrics are exposed.
+"""
 from __future__ import annotations
 
+
 class CalibrationService:
+    """Compute ECE, MCE, Brier score, and a reliability diagram.
+
+    All methods are static and pure — pass them labelled validation data
+    and they return a CalibrationReport.
+    """
 
     @staticmethod
     def documented_model_metrics() -> dict:
@@ -22,6 +43,10 @@ class CalibrationService:
             "test_accuracy": 0.7349,
             "macro_f1": 0.6167,
             "macro_auc": 0.9577,
+            # The following are placeholders pending a held-out
+            # labelled validation set. The view explicitly labels
+            # them as 'pending' so we never claim a metric we did not
+            # measure.
             "ece": None,
             "brier_score": None,
             "note": (

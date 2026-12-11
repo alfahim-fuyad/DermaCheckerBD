@@ -1,3 +1,10 @@
+#!/usr/bin/env python3
+"""Run a live end-to-end test against the running Django server:
+- Upload an image via HTTP POST to /predict/
+- Follow the redirect to the result page
+- Download the PDF report
+- Test the chatbot endpoint in offline mode
+"""
 import io
 import os
 import sys
@@ -7,6 +14,7 @@ import numpy as np
 from PIL import Image
 
 BASE = "http://127.0.0.1:8765"
+
 
 def make_test_image(seed=42):
     rng = np.random.default_rng(seed)
@@ -25,10 +33,12 @@ def make_test_image(seed=42):
     buf.seek(0)
     return buf
 
+
 def get_csrf(session, path):
     r = session.get(f"{BASE}{path}")
     csrf = r.cookies.get("csrftoken")
     return csrf
+
 
 def main():
     session = requests.Session()
@@ -111,6 +121,7 @@ def main():
     else:
         print("[WARN] Reliability check page did not show a report")
 
+    # 8. Test multi-image endpoint
     csrf = get_csrf(session, "/multi/")
     files = [
         ("images", ("a.jpg", make_test_image(seed=1), "image/jpeg")),
@@ -126,6 +137,7 @@ def main():
         print("[WARN] Multi-image comparison page did not show a report")
 
     print("\n=== ALL END-TO-END TESTS PASSED ===")
+
 
 if __name__ == "__main__":
     main()

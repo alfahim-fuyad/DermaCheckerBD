@@ -1,7 +1,13 @@
+"""Admin views for the multi-provider chatbot models.
+
+Registered read-only so staff can audit provider usage and conversation
+turns without risking accidental edits.
+"""
 from django.contrib import admin
 from django.db.models import Count
 
 from apps.chatbot.models import ChatConversation, ChatMessage, ChatUsageLog
+
 
 class ChatMessageInline(admin.TabularInline):
     model = ChatMessage
@@ -12,6 +18,7 @@ class ChatMessageInline(admin.TabularInline):
 
     def has_add_permission(self, request, obj=None) -> bool:
         return False
+
 
 @admin.register(ChatConversation)
 class ChatConversationAdmin(admin.ModelAdmin):
@@ -33,6 +40,7 @@ class ChatConversationAdmin(admin.ModelAdmin):
 
     def has_add_permission(self, request) -> bool:
         return False
+
 
 @admin.register(ChatUsageLog)
 class ChatUsageLogAdmin(admin.ModelAdmin):

@@ -1,3 +1,4 @@
+"""dermacheckerbd URL configuration."""
 from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
@@ -7,23 +8,29 @@ from django.views.generic import RedirectView
 
 from allauth.urls import build_provider_urlpatterns
 
+
 def healthz(request):
     """Lightweight health-check endpoint for Render / uptime monitors."""
     return JsonResponse({"status": "ok"})
 
+
 # Custom error handlers that render our localized 404/500 templates.
+# Django looks up these names in the ROOT_URLCONF module.
 handler404 = "dermacheckerbd.urls.custom_404"
 handler500 = "dermacheckerbd.urls.custom_500"
+
 
 def custom_404(request, exception=None):
     """Render the localized 404 page instead of Django's default."""
     from django.shortcuts import render
     return render(request, "404.html", status=404)
 
+
 def custom_500(request):
     """Render the localized 500 page instead of Django's default."""
     from django.shortcuts import render
     return render(request, "500.html", status=500)
+
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -40,12 +47,14 @@ urlpatterns = [
     # registration, which would silently hijack the signup link).
     #
     # Callback URL for Google Cloud Console:
+    #   /oauth/google/login/callback/
     path(
         "oauth/",
         include([
             # allauth's internals (cancelled / error pages, social-signup
             # interstitial) reverse the name "account_login"; point that alias
             # at our real login page. ("account_signup" already resolves to the
+            # accounts app's own signup view — no alias needed.)
             path(
                 "login/",
                 RedirectView.as_view(url="/accounts/login/", permanent=False),

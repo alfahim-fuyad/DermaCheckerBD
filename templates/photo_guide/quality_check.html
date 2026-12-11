@@ -200,7 +200,8 @@
 
 {% block extra_scripts %}
 <script src="{% static 'js/image-upload.js' %}" defer></script>
-<script>  document.addEventListener('DOMContentLoaded', function () {
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
     var submit = document.getElementById('qualitySubmit');
     window.setupImageUpload({
       dropId: 'dropZone',
@@ -353,7 +354,10 @@
     function showTransferError(message) {
       if (!transferError) return;
       if (message) {
-
+        // Translate the server-rendered message (e.g. the non-skin error
+        // returned by the predictor endpoint) when Bengali is active.
+        // The same translateServerMessage table used for [data-i18n-server]
+        // elements is applied here via window.DERMA.tServer.
         transferError.textContent = (window.DERMA && typeof window.DERMA.tServer === 'function')
           ? window.DERMA.tServer(message)
           : message;

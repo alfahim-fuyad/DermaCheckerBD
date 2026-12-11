@@ -1,3 +1,32 @@
+"""
+PdfReportService: build a downloadable PDF summary report.
+
+Reports include:
+- Reference ID + date
+- Predicted class + class probabilities
+- Image-quality results
+- Reliability-check results (if performed)
+- Multi-image comparison results (if applicable)
+- Clear medical-limitation statements and next-step guidance
+
+LANGUAGE AWARENESS
+------------------
+The PDF respects the user's selected language by reading the
+``derma_lang`` cookie passed via the ``language`` parameter. When
+``language == "bn"``:
+  - All headings, labels, and disclaimers are rendered in Bengali.
+  - A Bengali-capable font (Noto Sans Bengali) is registered and used
+    for ALL text — Helvetica cannot render Bengali Unicode characters.
+  - Numerical confidence/probabilities remain unchanged (they are
+    language-independent data from the real FastAPI/Keras model).
+
+When ``language == "en"`` (default), Helvetica is used and all text is
+in English.
+
+Reports NEVER contain user PII beyond what the user submitted themselves
+(no email, no IP, no user ID). Reports are clearly labeled as experimental
+summaries and NOT medical certificates.
+"""
 from __future__ import annotations
 
 import io
@@ -24,11 +53,12 @@ from .reliability import ReliabilityReport
 from .multi_image import MultiImageReport
 from .wrong_input import WrongInputReport
 
+
 # Color palette (mirrors the frontend palette)
 PRIMARY = colors.HexColor("#0d9488")  # teal-600
 ACCENT = colors.HexColor("#2563eb")   # blue-600
-MUTED = colors.HexColor("#64748b")
-BG = colors.HexColor("#f8fafc")
+MUTED = colors.HexColor("#64748b")     # slate-500
+BG = colors.HexColor("#f8fafc")       # slate-50
 BORDER = colors.HexColor("#e2e8f0")
 
 # Bengali font registration (lazy — only registered once per process)
@@ -49,6 +79,7 @@ BN_CLASS_NAMES = {
     "vasc": "ভাসকুলার লেসন",
 }
 
+# Bengali translations for PDF labels
 BN_LABELS = {
     "title": "DermaCheckerBD",
     "subtitle": "পরীক্ষামূলক ত্বকের দাগ বিশ্লেষণ সারাংশ — এটি কোনো মেডিকেল সার্টিফিকেট নয়।",
@@ -133,6 +164,7 @@ EN_LABELS = {
     "limitation_2": "If the lesion is changing, bleeding, growing, painful, or otherwise concerning — or if you simply want certainty — consult a qualified dermatologist. Do not delay professional evaluation based on this report.",
 }
 
+
 def _register_bn_font():
     """Register the Noto Sans Bengali font once per process."""
     global _BN_FONT_REGISTERED
@@ -147,6 +179,7 @@ def _register_bn_font():
         # still be generated (in English labels) rather than crashing.
         pass
 
+
 def _obj_get(obj, key, default=None):
     """Read a field from either a dict (live object) or a SimpleNamespace."""
     if obj is None:
@@ -154,6 +187,7 @@ def _obj_get(obj, key, default=None):
     if isinstance(obj, dict):
         return obj.get(key, default)
     return getattr(obj, key, default)
+
 
 def _styles(language: str = "en"):
     """Build paragraph styles. When language=bn, use the Bengali font."""
@@ -212,13 +246,16 @@ def _styles(language: str = "en"):
     ))
     return styles
 
+
 def _labels(language: str = "en"):
     return BN_LABELS if language == "bn" else EN_LABELS
+
 
 def _class_name(code: str, language: str = "en"):
     if language == "bn":
         return BN_CLASS_NAMES.get(code, code)
     return CLASS_NAMES.get(code, code)
+
 
 def _category_name(category: str, language: str = "en"):
     if language == "bn":
@@ -229,6 +266,7 @@ def _category_name(category: str, language: str = "en"):
             "unknown": "অজানা",
         }.get(category, category)
     return category
+
 
 class PdfReportService:
     @staticmethod
@@ -436,6 +474,7 @@ class PdfReportService:
             flow.append(Paragraph(multi_image.recommendation, styles["Body"]))
             flow.append(Spacer(1, 6))
 
+        # --- Limitations & next steps ---
         flow.append(Paragraph(labels["limitations_title"], styles["H2"]))
         flow.append(Paragraph(labels["limitation_1"], styles["Limit"]))
         flow.append(Paragraph(labels["limitation_2"], styles["Limit"]))

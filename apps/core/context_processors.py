@@ -1,7 +1,9 @@
+"""Context processor exposing feature flags + chatbot config to all templates."""
 from django.conf import settings
 from apps.chatbot.faqs import list_faqs
 from apps.common.services.ai_providers import FallbackChatService
 from apps.common.services.gemini import GeminiService
+
 
 def feature_flags(request):
     user = request.user
@@ -35,6 +37,7 @@ def feature_flags(request):
     # (Gemini / Groq / OpenRouter) is configured. The chatbot template
     # uses this to decide whether to show the "offline mode" note.
     # For backward compatibility we also keep GeminiService.is_configured()
+    # as a fallback for callers that import it directly.
     try:
         chatbot_configured = FallbackChatService.is_any_configured()
     except Exception:
@@ -50,5 +53,6 @@ def feature_flags(request):
         "show_research_banner": settings.DEBUG,
         "ui_language": ui_language,
         # Google Sign-In button (login/signup) is only rendered when the
+        # GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET env vars are configured.
         "google_oauth_enabled": getattr(settings, "GOOGLE_OAUTH_ENABLED", False),
     }

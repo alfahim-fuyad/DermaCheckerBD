@@ -1,3 +1,15 @@
+"""OpenRouter provider — tertiary in the fallback cascade.
+
+OpenRouter is an OpenAI-compatible router that fronts many underlying
+models. We use the ``requests`` library directly so no new heavyweight
+dependency is added.
+
+A module-level ``requests.Session`` reuses TCP/TLS connections across
+chatbot calls (same trick as the Groq provider) — saves ~200-500ms of
+handshake latency per request after the first.
+
+Docs: https://openrouter.ai/docs/api-reference/overview
+"""
 from __future__ import annotations
 
 import logging
@@ -20,9 +32,13 @@ from .groq_provider import _as_int, _finish_reason, _safe_text
 
 logger = logging.getLogger(__name__)
 
+
 OPENROUTER_CHAT_URL = "https://openrouter.ai/api/v1/chat/completions"
 
+
+# Module-level shared session for HTTP keep-alive.
 _openrouter_session: Optional[requests.Session] = None
+
 
 def _get_session() -> requests.Session:
     """Return a shared ``requests.Session`` with HTTP keep-alive enabled."""
@@ -35,6 +51,7 @@ def _get_session() -> requests.Session:
         })
     return _openrouter_session
 
+
 class OpenRouterProvider(BaseAIProvider):
     """OpenRouter — OpenAI-compatible chat completions."""
 
@@ -46,6 +63,7 @@ class OpenRouterProvider(BaseAIProvider):
     # model. This is the most resilient default — OpenRouter swaps in a
     # different underlying model when one is retired, so the chatbot keeps
     # working without a code change. See:
+    # https://openrouter.ai/models
     default_model = "openrouter/free"
     timeout = 12.0
 
@@ -91,6 +109,7 @@ class OpenRouterProvider(BaseAIProvider):
             "Authorization": f"Bearer {api_key}",
         }
         # OpenRouter recommends these optional identification headers; they
+        # are not secrets and help with rate-limit accounting.
         site_url = getattr(settings, "OPENROUTER_SITE_URL", "").strip()
         site_name = getattr(settings, "OPENROUTER_SITE_NAME", "").strip()
         if site_url:
@@ -144,6 +163,7 @@ class OpenRouterProvider(BaseAIProvider):
             finish_reason=_finish_reason(data),
             raw={"provider": cls.name, "id": data.get("id")},
         )
+
 
 def GroqProvider_style_build_messages(
     system_prompt: str,

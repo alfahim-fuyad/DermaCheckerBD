@@ -1,9 +1,21 @@
+"""Skin warning signs questionnaire: ABCDE rule + ugly duckling + red-flag symptoms.
+
+This is an EDUCATIONAL tool that helps the user self-assess whether a
+skin lesion deserves professional review. It is NOT a diagnostic tool.
+
+The questionnaire produces a 'concern level' (low / moderate / high) and
+a list of specific recommendations. The user is always reminded that
+only a qualified dermatologist can make a real diagnosis, and that
+answering 'no' to everything does NOT guarantee the lesion is benign.
+"""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import List
 
+
 # Each question maps to a weight and (for red-flag questions) a hard
+# override that forces 'high' concern regardless of the total score.
 QUESTIONS = [
     {
         "id": "asymmetry",
@@ -87,9 +99,10 @@ QUESTIONS = [
     },
 ]
 
+
 @dataclass(frozen=True)
 class QuestionnaireResult:
-    concern_level: str
+    concern_level: str          # 'low' | 'moderate' | 'high'
     total_score: int
     max_score: int
     red_flags_triggered: List[str]
@@ -107,6 +120,7 @@ class QuestionnaireResult:
             "answered_yes": self.answered_yes,
             "answered_no": self.answered_no,
         }
+
 
 def evaluate(answers: dict, language: str = "en") -> QuestionnaireResult:
     """Evaluate the questionnaire answers.
@@ -134,6 +148,7 @@ def evaluate(answers: dict, language: str = "en") -> QuestionnaireResult:
                 red_flags.append(q["id"])
         elif ans == "no":
             answered_no.append(q["id"])
+        # 'unsure' / blank → 0 score, neither list
 
     # Concern level: red flags force HIGH; otherwise by score ratio.
     ratio = total_score / max_score if max_score > 0 else 0.0
@@ -145,6 +160,7 @@ def evaluate(answers: dict, language: str = "en") -> QuestionnaireResult:
         concern_level = "low"
 
     # Recommendations are generated server-side, so return them in the active
+    # interface language rather than relying on a client-only text swap.
     if (language or "en").lower().startswith("bn"):
         recs = []
         if concern_level == "high":

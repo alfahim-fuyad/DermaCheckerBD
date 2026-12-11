@@ -1,3 +1,30 @@
+"""Fallback orchestration: try providers in configured order, with cooldowns.
+
+The ``FallbackChatService`` is the single entry point the chatbot view
+calls. It:
+
+    1. Builds the provider-agnostic system prompt (delegating to the
+       existing Gemini prompt builders so the safety contract and
+       account/staff scoping remain unchanged).
+    2. Walks ``settings.CHATBOT_PROVIDER_ORDER`` (default
+       ``["groq", "openrouter", "gemini"]``).
+    3. Skips providers that are on cooldown or not configured.
+    4. Calls the first available provider. On a retryable error it
+       records a cooldown, logs the failure via ``ChatUsageLog``, and
+       tries the next provider.
+    5. Enforces a hard ``CHATBOT_CASCADE_DEADLINE_SECONDS`` total budget
+       across every provider attempt — if the cascade runs long, it
+       stops and returns the canned reply so the chatbot never feels
+       unresponsive.
+    6. On exhaustion of every provider, returns the existing canned
+       failure response so the UI never breaks.
+
+The service also persists conversation turns to ``ChatConversation`` /
+``ChatMessage`` for authenticated users, and writes a ``ChatUsageLog``
+row for every provider attempt (success or failure). Both writes are
+deferred via ``transaction.on_commit`` (when ``CHATBOT_DEFER_PERSISTENCE``
+is True, the default) so they never block the chatbot reply.
+"""
 from __future__ import annotations
 
 import json
@@ -25,11 +52,13 @@ logger = logging.getLogger(__name__)
 
 _any_configured_cache = None
 
+
 PROVIDER_REGISTRY: Dict[str, Type[BaseAIProvider]] = {
     "gemini": GeminiProvider,
     "groq": GroqProvider,
     "openrouter": OpenRouterProvider,
 }
+
 
 @dataclass
 class FallbackResult:
@@ -40,7 +69,7 @@ class FallbackResult:
     """
 
     text: str
-    provider: str
+    provider: str  # "gemini" | "groq" | "openrouter" | "canned"
     model: str = ""
     latency_ms: int = 0
     success: bool = True
@@ -54,12 +83,11 @@ class FallbackResult:
         """True when no provider was able to answer (canned reply returned)."""
         return self.provider == "canned"
 
+
 class FallbackChatService:
     """Cascade through providers, applying cooldowns and writing usage logs."""
 
-    # ------------------------------------------------------------------ #
     # Public entry point
-    # ------------------------------------------------------------------ #
     @classmethod
     def chat(
         cls,
@@ -180,7 +208,7 @@ class FallbackChatService:
                     str(e)[:300],
                 )
                 continue
-            except Exception as e:
+            except Exception as e:  # pragma: no cover - defensive
                 logger.exception("Unexpected error from provider %s: %s", slug, e)
                 cd = CooldownTracker.set(slug, "unexpected_error")
                 cooldowns_set.append(cd)
@@ -202,6 +230,7 @@ class FallbackChatService:
                 )
                 continue
 
+            # Success.
             attempt = cls._attempt_record(
                 slug,
                 configured=True,
@@ -260,9 +289,7 @@ class FallbackChatService:
             cooldowns_set=cooldowns_set,
         )
 
-    # ------------------------------------------------------------------ #
     # Status / introspection (used by the staff usage view)
-    # ------------------------------------------------------------------ #
     @classmethod
     def describe_providers(cls) -> List[Dict[str, Any]]:
         out = []
@@ -310,9 +337,7 @@ class FallbackChatService:
         _any_configured_cache = (fingerprint, result)
         return result
 
-    # ------------------------------------------------------------------ #
     # System-prompt construction (delegates to existing Gemini prompts)
-    # ------------------------------------------------------------------ #
     @classmethod
     def _build_system_prompt(
         cls,
@@ -368,9 +393,7 @@ Signed-in user access scope:
             )
         return system
 
-    # ------------------------------------------------------------------ #
     # Canned reply when every provider is unavailable
-    # ------------------------------------------------------------------ #
     @classmethod
     def _canned_reply(
         cls,
@@ -381,6 +404,7 @@ Signed-in user access scope:
         is_authenticated: bool,
         is_staff: bool,
     ) -> str:
+        # Defer the import to avoid a circular dependency at module load.
         from apps.common.services.gemini import GeminiService
 
         if is_staff and context and GeminiService._asks_about_staff_dashboard(user_message):
@@ -394,7 +418,6 @@ Signed-in user access scope:
         from apps.common.services.gemini import GEMINI_UNAVAILABLE_RESPONSES
         return GEMINI_UNAVAILABLE_RESPONSES[language]
 
-    # ------------------------------------------------------------------ #
     # Persistence + logging
     @staticmethod
     def _attempt_record(
@@ -527,9 +550,10 @@ Signed-in user access scope:
                         model=model,
                     ),
                 ])
+                # Bound conversation size so it never grows unbounded.
                 DBChatMessage.trim_to_last(conversation, keep=keep)
                 conversation.save(update_fields=["updated_at"])
-            except Exception:
+            except Exception:  # pragma: no cover - persistence never breaks chat
                 logger.warning("Could not persist chat turn", exc_info=True)
 
         if getattr(settings, "CHATBOT_DEFER_PERSISTENCE", True):
