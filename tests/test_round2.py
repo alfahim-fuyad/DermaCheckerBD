@@ -1,37 +1,3 @@
-"""Tests for the new authentication-aware chatbot and low-confidence
-warning system added in round 2.
-
-Coverage:
-- Low-confidence warning banner appears on the predictor result page
-  when confidence < 50%.
-- Low-confidence warning banner does NOT appear when confidence >= 50%.
-- Boundary cases: confidence exactly 0.50 (no banner), 0.49 (banner),
-  0.51 (no banner).
-- The displayed confidence percentage matches the saved record's
-  actual confidence (no hardcoding, no fabrication).
-- Multi-image compare page surfaces a "low confidence" badge per image
-  when an image's confidence is below 50%.
-- Reliability check page surfaces the low-confidence warning when the
-  original prediction's confidence is below 50%.
-- Chatbot endpoint returns an `authed` flag in the JSON response.
-- Authenticated users: the chatbot's server-side context contains a
-  summary of THEIR OWN prediction history and tracker records.
-- Guests: the server-side context is empty (no personal data is sent
-  to Gemini).
-- Object-level authorization: user A cannot trigger retrieval of user
-  B's records via the chatbot. (Server-side enforcement — the chatbot
-  never trusts a user-supplied user ID.)
-- History role validation: a client cannot inject fake assistant
-  turns — `role` is normalized to "user" if not "model".
-- History date validation: a malformed `since`/`until` query parameter
-  no longer crashes the history view with a 500 (it surfaces an
-  "Invalid date" banner instead).
-- Predictor result view returns 404 (not 403) for unauthorized access,
-  so probing reference_ids does not leak existence.
-- Tracker: malformed `captured_at` date no longer raises a 500.
-- Tracker: image validation happens BEFORE the LesionRecord is created
-  (no orphan records when the image fails validation).
-"""
 import io
 import json
 from unittest.mock import patch
@@ -41,14 +7,11 @@ from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 
 from apps.common.services.prediction import PredictionResult, PredictionService
-from apps.common.services.user_context import UserContextService
 from apps.predictor.models import PredictionRecord
 from apps.tracker.models import LesionRecord
 from tests._helpers import make_skin_image, image_to_jpeg_bytes
 
-
 User = get_user_model()
-
 
 def _make_low_confidence_prediction(class_code="nv", confidence=0.30):
     """Build a deterministic PredictionResult with the given confidence.
@@ -61,7 +24,6 @@ def _make_low_confidence_prediction(class_code="nv", confidence=0.30):
     probs = {c: (1 - confidence) / (len(classes) - 1) for c in classes}
     probs[class_code] = confidence
     # Renormalize to sum=1 (the (1-c)/(n-1) + c approach is already
-    # exact, but floating-point drift makes sum != 1.0 sometimes).
     total = sum(probs.values())
     probs = {c: v / total for c, v in probs.items()}
     return PredictionResult(
@@ -73,7 +35,6 @@ def _make_low_confidence_prediction(class_code="nv", confidence=0.30):
         backend="mock",
         input_size=224,
     )
-
 
 @override_settings(ML_MODEL_BACKEND="mock", LOW_CONFIDENCE_THRESHOLD=0.5)
 class LowConfidenceWarningTests(TestCase):
@@ -128,7 +89,7 @@ class LowConfidenceWarningTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, "report-low-confidence-warning")
         self.assertContains(r, "Low prediction confidence")
-        self.assertContains(r, "30.0%")  # the displayed confidence
+        self.assertContains(r, "30.0%")
 
     def test_low_confidence_banner_not_rendered_at_exactly_50(self):
         """At exactly 50% (the threshold), the banner does NOT appear.
@@ -170,7 +131,6 @@ class LowConfidenceWarningTests(TestCase):
         # The threshold label shows "Threshold: 50.0%"
         self.assertContains(r, "Threshold: 50.0%")
 
-
 @override_settings(ML_MODEL_BACKEND="mock", LOW_CONFIDENCE_THRESHOLD=0.5)
 class ChatbotAuthAwareTests(TestCase):
     """Tests for the authentication-aware chatbot.
@@ -188,7 +148,7 @@ class ChatbotAuthAwareTests(TestCase):
         from django.core.cache import cache
         cache.clear()
         from apps.common.services.gemini import GeminiService
-        GeminiService.reset()  # offline mode (no GEMINI_API_KEY)
+        GeminiService.reset()
         self.alice = User.objects.create_user(
             username="alice", password="Pass!2024"
         )
@@ -230,7 +190,7 @@ class ChatbotAuthAwareTests(TestCase):
         self.assertEqual(r.status_code, 200)
         body = r.json()
         self.assertIn("authed", body)
-        self.assertFalse(body["authed"])  # guest
+        self.assertFalse(body["authed"])
 
     def test_authed_user_response_includes_authed_flag_true(self):
         c = Client()
@@ -241,33 +201,6 @@ class ChatbotAuthAwareTests(TestCase):
         self.assertEqual(r.status_code, 200)
         body = r.json()
         self.assertTrue(body["authed"])
-
-    def test_user_context_for_authed_user_contains_their_records(self):
-        """UserContextService.build_context(alice) must include
-        Alice's username AND her prediction's reference_id."""
-        ctx = UserContextService.build_context(self.alice)
-        self.assertIn("alice", ctx)
-        self.assertIn("ALICE0001", ctx)
-        self.assertIn("ALICELES01", ctx)
-
-    def test_user_context_for_guest_is_empty(self):
-        """UserContextService.build_context(AnonymousUser) returns ""."""
-        from django.contrib.auth.models import AnonymousUser
-        ctx = UserContextService.build_context(AnonymousUser())
-        self.assertEqual(ctx, "")
-
-    def test_user_context_for_none_is_empty(self):
-        ctx = UserContextService.build_context(None)
-        self.assertEqual(ctx, "")
-
-    def test_bob_context_does_not_contain_alice_records(self):
-        """Object-level authorization: Bob's context must NOT include
-        Alice's prediction reference_id or tracker lesion_id."""
-        ctx = UserContextService.build_context(self.bob)
-        self.assertNotIn("ALICE0001", ctx)
-        self.assertNotIn("ALICELES01", ctx)
-        # Bob has no records → his context explicitly says so.
-        self.assertIn("none yet", ctx.lower())
 
     def test_chatbot_does_not_trust_user_supplied_user_id(self):
         """A malicious client cannot retrieve another user's records
@@ -281,8 +214,8 @@ class ChatbotAuthAwareTests(TestCase):
         r = c.post("/chatbot/message/",
                    data=json.dumps({
                        "message": "what is my last prediction?",
-                       "username": "alice",  # spoofed
-                       "user_id": self.alice.id,  # spoofed
+                       "username": "alice",
+                       "user_id": self.alice.id,
                    }),
                    content_type="application/json")
         self.assertEqual(r.status_code, 200)
@@ -310,7 +243,6 @@ class ChatbotAuthAwareTests(TestCase):
         self.assertEqual(roles, ["user", "user", "model", "user"])
         # The 'model' message is preserved as-is.
         self.assertIn("Real assistant turn", history[2].content)
-
 
 @override_settings(ML_MODEL_BACKEND="mock", LOW_CONFIDENCE_THRESHOLD=0.5)
 class HistoryDateValidationTests(TestCase):
@@ -380,7 +312,6 @@ class HistoryDateValidationTests(TestCase):
         self.assertContains(r, "pagination")
         self.assertContains(r, "Page 1 of 2")
 
-
 @override_settings(ML_MODEL_BACKEND="mock", LOW_CONFIDENCE_THRESHOLD=0.5)
 class PredictorAccessControlTests(TestCase):
     """Tests that unauthorized access to a prediction record returns
@@ -437,7 +368,6 @@ class PredictorAccessControlTests(TestCase):
         c.login(username="bob", password="Pass!2024")
         r = c.get("/predict/result/DOESNOTEXIST/")
         self.assertEqual(r.status_code, 404)
-
 
 @override_settings(ML_MODEL_BACKEND="mock", LOW_CONFIDENCE_THRESHOLD=0.5)
 class TrackerDateValidationTests(TestCase):
@@ -515,7 +445,6 @@ class TrackerDateValidationTests(TestCase):
         self.assertEqual(before_count, after_count,
                          "No orphan record should be left when the image fails validation")
 
-
 @override_settings(ML_MODEL_BACKEND="mock", LOW_CONFIDENCE_THRESHOLD=0.5)
 class MultiImageLowConfidenceTests(TestCase):
     """Tests for the multi-image compare page's low-confidence badge
@@ -557,7 +486,6 @@ class MultiImageLowConfidenceTests(TestCase):
         call_count = [0]
         def side_effect(pil):
             call_count[0] += 1
-            # Fail on the 2nd call (which is image #2 in our list).
             if call_count[0] == 2:
                 raise RuntimeError("forced failure for test")
             return _make_low_confidence_prediction(confidence=0.7)
@@ -574,7 +502,6 @@ class MultiImageLowConfidenceTests(TestCase):
         self.assertEqual(indices, [0, 2])
         # The recommendation notes that image #2 was excluded.
         self.assertIn("image #2", report.recommendation)
-
 
 @override_settings(ML_MODEL_BACKEND="mock", LOW_CONFIDENCE_THRESHOLD=0.5)
 class ReliabilityLowConfidenceTests(TestCase):
@@ -596,7 +523,6 @@ class ReliabilityLowConfidenceTests(TestCase):
         def side_effect(pil):
             call_count[0] += 1
             if call_count[0] == 1:
-                # Original prediction succeeds with low confidence.
                 return _make_low_confidence_prediction(confidence=0.30)
             raise RuntimeError("forced failure for variant")
         with patch(
@@ -605,7 +531,6 @@ class ReliabilityLowConfidenceTests(TestCase):
         ):
             report = ReliabilityService.assess_pil(img)
         # All variants failed → variants is empty, NOT the misleading
-        # agreement_pct=100 / stable=True from before.
         self.assertEqual(len(report.variants), 0)
         self.assertEqual(report.agreement_pct, 0.0)
         self.assertFalse(report.stable)

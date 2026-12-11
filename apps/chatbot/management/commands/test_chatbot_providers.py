@@ -1,27 +1,3 @@
-"""Management command: test each chatbot AI provider independently.
-
-Sends a tiny "Hello" prompt to each configured provider (Gemini, Groq,
-OpenRouter) and prints the result — success or the full error message
-including the provider's response body. This is the fastest way to
-diagnose "chatbox ans dite onk late kore" issues: run this command and
-see exactly which provider is failing and WHY.
-
-Usage:
-    python manage.py test_chatbot_providers
-    python manage.py test_chatbot_providers --provider gemini
-    python manage.py test_chatbot_providers --provider groq --provider openrouter
-
-Typical output when everything is healthy:
-    [1/3] gemini (gemini-2.0-flash) ... OK (1.2s, 28 tokens)
-    [2/3] groq (llama-3.3-70b-versatile) ... OK (0.4s, 22 tokens)
-    [3/3] openrouter (meta-llama/llama-3.1-8b-instruct:free) ... OK (0.8s, 25 tokens)
-
-Typical output when a model name is wrong:
-    [1/3] gemini (gemini-3.8-flash) ... FAIL (model_not_found, 3.1s)
-          404 model not found from provider: {"error":{"message":"models gemini-3.8-flash is not found...
-    [2/3] groq (llama-3.3-70b-versatile) ... OK (0.4s, 22 tokens)
-    [3/3] openrouter (meta-llama/llama-3.1-8b-instruct:free) ... OK (0.8s, 25 tokens)
-"""
 import time
 
 from django.conf import settings
@@ -33,9 +9,7 @@ from apps.common.services.ai_providers import (
     PROVIDER_REGISTRY,
 )
 
-
 PROVIDER_CHOICES = ["gemini", "groq", "openrouter"]
-
 
 class Command(BaseCommand):
     help = "Test each chatbot AI provider with a tiny 'Hello' prompt and print the result."
@@ -117,7 +91,6 @@ class Command(BaseCommand):
                 self.stdout.write(f"  {slug:12s}: {key[:4]}…{key[-4:]} (len={len(key)})")
         self.stdout.write("")
 
-        # Test each selected provider
         self.stdout.write(self.style.SUCCESS(f"=== Testing {len(selected)} provider(s) with prompt: {prompt!r} ==="))
         system_prompt = "You are a test assistant. Reply briefly."
         results = []
@@ -165,7 +138,6 @@ class Command(BaseCommand):
                 self.stdout.write(self.style.ERROR(
                     f"FAIL ({e.code}, {elapsed:.1f}s)"
                 ))
-                # Print the full error message including the response body.
                 self.stdout.write(f"    {str(e)[:400]}")
                 results.append((slug, "fail", str(e)[:200]))
             except Exception as e:
@@ -198,6 +170,5 @@ class Command(BaseCommand):
                 "  3. Quota exhausted — check your provider dashboard\n"
                 "  4. Network blocked — Render might be blocking outbound HTTPS\n"
             ))
-            # Exit with non-zero code so CI / Render detects the failure.
             import sys
             sys.exit(1)

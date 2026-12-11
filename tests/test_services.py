@@ -1,4 +1,3 @@
-"""Tests for the prediction service (mock backend)."""
 import sys
 import tempfile
 from pathlib import Path
@@ -19,7 +18,6 @@ from apps.common.services.wrong_input import WrongInputService
 from apps.common.services.gemini import GeminiService
 
 from tests._helpers import make_skin_image
-
 
 @override_settings(ML_MODEL_BACKEND="mock")
 class PredictionServiceTests(TestCase):
@@ -76,7 +74,6 @@ class PredictionServiceTests(TestCase):
         })
         self.assertAlmostEqual(result.confidence, 0.42)
 
-
 @override_settings(ML_MODEL_BACKEND="keras", ML_MODEL_INPUT_SIZE=224)
 class KerasModelIntegrationTests(TestCase):
     def setUp(self):
@@ -129,7 +126,6 @@ class KerasModelIntegrationTests(TestCase):
         self.assertGreater(float(preprocessed_batches[0].max()), 1.0)
         self.assertLessEqual(float(preprocessed_batches[0].max()), 255.0)
 
-
 class ModelDownloadTests(TestCase):
     def test_downloads_public_drive_model_to_configured_path(self):
         import zipfile
@@ -174,7 +170,6 @@ class ModelDownloadTests(TestCase):
             self.assertEqual(result, model_path)
             fake_gdown.download.assert_not_called()
 
-
 class ImageQualityServiceTests(TestCase):
     def test_assess_good_image(self):
         img = make_skin_image(seed=42, size=(400, 400))
@@ -191,7 +186,6 @@ class ImageQualityServiceTests(TestCase):
         res_check = next(c for c in report.checks if c.name == "resolution")
         self.assertFalse(res_check.passed)
 
-
 @override_settings(ML_MODEL_BACKEND="mock")
 class ReliabilityServiceTests(TestCase):
     def setUp(self):
@@ -204,7 +198,6 @@ class ReliabilityServiceTests(TestCase):
         self.assertGreaterEqual(report.agreement_pct, 0.0)
         self.assertLessEqual(report.agreement_pct, 100.0)
         self.assertIsInstance(report.stable, bool)
-
 
 @override_settings(ML_MODEL_BACKEND="mock")
 class MultiImageServiceTests(TestCase):
@@ -247,7 +240,6 @@ class MultiImageServiceTests(TestCase):
         self.assertIn("image 2", str(raised.exception))
         self.assertNotIn("private backend detail", str(raised.exception))
 
-
 class WrongInputServiceTests(TestCase):
     def test_validate_valid_skin_image(self):
         img = make_skin_image(seed=42, size=(300, 300))
@@ -259,7 +251,6 @@ class WrongInputServiceTests(TestCase):
         report, pil = WrongInputService.validate_bytes(b"not an image at all")
         self.assertFalse(report.is_valid_image)
         self.assertIsNone(pil)
-
 
 class GeminiServiceFailureTests(TestCase):
     def setUp(self):
@@ -455,7 +446,6 @@ class GeminiServiceFailureTests(TestCase):
             )
 
         # Bengali "AI services temporarily unavailable" canned reply is
-        # returned — never a partial provider reply.
         self.assertIn("AI সেবাসমূহ সাময়িকভাবে অনুপলব্ধ", reply)
         self.assertIn("পরে আবার চেষ্টা করুন", reply)
         last = GeminiService.get_last_fallback_result()

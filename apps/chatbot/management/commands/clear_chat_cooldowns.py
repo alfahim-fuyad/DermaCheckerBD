@@ -1,17 +1,6 @@
-"""Management command: clear chatbot provider cooldowns.
-
-Usage:
-    python manage.py clear_chat_cooldowns            # clear all providers
-    python manage.py clear_chat_cooldowns gemini      # clear only Gemini
-    python manage.py clear_chat_cooldowns gemini groq # clear Gemini + Groq
-
-Useful after a provider outage when you want to immediately retry the
-primary provider instead of waiting for the cooldown TTL to expire.
-"""
 from django.core.management.base import BaseCommand
 
 from apps.common.services.ai_providers import CooldownTracker
-
 
 class Command(BaseCommand):
     help = "Clear chatbot provider cooldowns so the cascade retries immediately."

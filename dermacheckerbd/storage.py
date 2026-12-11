@@ -1,10 +1,7 @@
-"""Storage backend selection for uploaded media."""
 from django.core.exceptions import ImproperlyConfigured
-
 
 CLOUDINARY_MEDIA_STORAGE = "cloudinary_storage.storage.MediaCloudinaryStorage"
 LOCAL_MEDIA_STORAGE = "django.core.files.storage.FileSystemStorage"
-
 
 def resolve_media_storage_backend(debug: bool, cloudinary_url: str) -> str:
     """Select Cloudinary when configured and reject unsafe production fallback."""

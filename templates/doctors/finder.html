@@ -4,8 +4,7 @@
 {% block title %}Find Nearby Doctors · DermaCheckerBD{% endblock %}
 
 {% block extra_head %}
-<!-- MapLibre GL JS (open-source, MIT). Served from jsDelivr to avoid the
-     cross-origin failures seen with the previous unpkg URL. -->
+
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 {% endblock %}
 
@@ -35,10 +34,10 @@
     {% endif %}
 
     <div class="row g-4">
-      <!-- LEFT: map + search controls -->
+
       <div class="col-lg-7">
         <div class="app-card doctors-card">
-          <!-- Search controls -->
+
           <div class="doctors-controls">
             <div class="d-flex flex-wrap gap-2 mb-3 align-items-center">
               <button type="button" id="useGpsBtn" class="btn app-btn-primary btn-sm"
@@ -62,7 +61,6 @@
               </form>
             </div>
 
-            <!-- Radius selector + dermatologist filter -->
             <div class="d-flex flex-wrap gap-3 align-items-center mb-2">
               <div class="d-flex align-items-center gap-2">
                 <label for="radiusSelect" class="small text-muted mb-0"
@@ -84,7 +82,6 @@
             </div>
           </div>
 
-          <!-- Map -->
           <div id="mapContainer" class="doctors-map-container">
             <div id="map" class="doctors-map"
                  role="application"
@@ -98,7 +95,6 @@
             </div>
           </div>
 
-          <!-- Status / attribution -->
           <div id="searchStatus" class="doctors-status small text-muted mt-2" role="status" aria-live="polite"></div>
           <div class="doctors-attribution small text-muted mt-1">
             <i data-lucide="info" style="width:11px;height:11px;vertical-align:-1px;"></i>
@@ -109,7 +105,6 @@
         </div>
       </div>
 
-      <!-- RIGHT: results list -->
       <div class="col-lg-5">
         <div class="app-card mb-3">
           <h2 class="h6 mb-2" data-i18n="docs.how_works">How this works</h2>
@@ -151,8 +146,7 @@
 {% block extra_scripts %}
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js" defer></script>
 
-<script>
-  document.addEventListener('DOMContentLoaded', function () {
+<script>  document.addEventListener('DOMContentLoaded', function () {
     var MAP_TILES_URL = "{{ map_tiles_url|escapejs }}";
     var MAP_ATTRIBUTION = "{{ map_attribution|escapejs }}";
     var DEFAULT_RADIUS_KM = {{ default_radius }};
@@ -178,10 +172,9 @@
     var userMarker = null;
     var facilityMarkers = [];
     var lastFacilities = [];
-    var lastSearch = null;     // {lat, lon, radius_km, derm_only} for retry
+    var lastSearch = null;
     var lastStatusKey = { key: 'docs.no_search', fallback: 'No search performed yet.', params: {} };
 
-    // ---- Helpers ----------------------------------------------------------
     function setStatusKey(key, fallback, params) {
       lastStatusKey = { key: key, fallback: fallback, params: params || {} };
       status.textContent = t(key, fallback, params);

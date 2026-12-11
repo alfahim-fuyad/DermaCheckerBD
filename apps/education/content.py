@@ -1,17 +1,3 @@
-"""Curated, medically-reviewed educational content for each HAM10000 class.
-
-Every entry is grounded in publicly available dermatology references
-(AAD, CDC, ISIC, dermatology textbooks). The text is intentionally
-neutral and educational — it never says "you have X" based on a
-prediction, only "here is what class X means and what to do in general".
-
-Sources cited per entry; users are encouraged to verify with a
-qualified dermatologist.
-
-সম্পূর্ণ বিষয়বস্তু বাংলায় অনূদিত — Skin Health Library ১০০% বাংলা ভাষায়
-উপলব্ধ। চিকিৎসা সংক্ষিপ্তরূপ (AKIEC, BCC, BKL, DF, MEL, NV, VASC) অপরিবর্তিত
-রাখা হয়েছে এবং প্রাসঙ্গিক ক্ষেত্রে ইংরেজি চিকিৎসা পরিভাষা বন্ধনীতে দেওয়া হয়েছে।
-"""
 from __future__ import annotations
 
 # Each entry is a dict with:
@@ -400,21 +386,17 @@ EDUCATION_CONTENT = {
     },
 }
 
-
 def get_class_info(code: str) -> dict | None:
     """Return the education entry for a HAM10000 class code, or None."""
     return EDUCATION_CONTENT.get(code)
-
 
 def all_classes() -> list:
     """Return all education entries in canonical HAM10000 order."""
     from apps.common.services.prediction import CLASS_ORDER
     return [EDUCATION_CONTENT[c] for c in CLASS_ORDER if c in EDUCATION_CONTENT]
 
-
 # ---------------------------------------------------------------------------
 # General skin health library (non-class-specific articles)
-# ---------------------------------------------------------------------------
 
 LIBRARY_ARTICLES = {
     "abcde-rule": {
@@ -718,10 +700,8 @@ LIBRARY_ARTICLES = {
     },
 }
 
-
 def get_article(slug: str) -> dict | None:
     return LIBRARY_ARTICLES.get(slug)
-
 
 def all_articles() -> list:
     return list(LIBRARY_ARTICLES.values())

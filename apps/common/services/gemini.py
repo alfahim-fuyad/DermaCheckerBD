@@ -1,37 +1,5 @@
-"""
-GeminiService: server-side wrapper around the multi-provider AI fallback
-cascade (Groq -> OpenRouter -> Gemini).
-
-SECURITY CONTRACT:
-- API keys are read from settings (env-driven) and NEVER exposed to the
-  frontend. The frontend never calls any provider directly; it calls our
-  Django endpoint which forwards server-side.
-- We NEVER send the user's uploaded image to any provider. Only text.
-- Per-user rate limit is enforced in the view via django_ratelimit.
-- We gracefully degrade to canned educational responses when no provider
-  is configured or every provider fails.
-
-SAFETY CONTRACT (system prompt):
-- Never claim to diagnose cancer.
-- Never promise a lesion is safe based on the model output.
-- Never recommend prescription treatment or medication.
-- Encourage prompt professional evaluation for concerning or changing lesions.
-- Treat model results as unverified information, not medical ground truth.
-
-BACKWARD COMPATIBILITY:
-- ``GeminiService.chat`` keeps the same signature and return type (string).
-  Existing tests that patch ``apps.chatbot.views.GeminiService.chat``
-  continue to work because the patch replaces this method and bypasses
-  the cascade entirely.
-- In production (not patched), ``GeminiService.chat`` delegates to
-  ``FallbackChatService.chat`` which performs the cascade. The winning
-  provider is exposed via ``GeminiService.get_last_fallback_result()``
-  (thread-local) so the chatbot view can include the provider name in
-  the response payload.
-"""
 from __future__ import annotations
 
-import json
 import logging
 import threading
 import time
@@ -42,16 +10,10 @@ from django.conf import settings
 
 logger = logging.getLogger(__name__)
 
-
 # Thread-local storage for the most recent FallbackResult produced by a
 # ``GeminiService.chat`` call. Used by the chatbot view to read back which
 # provider answered without changing the chat() return type (string).
 _local = threading.local()
-
-
-class GeminiError(Exception):
-    pass
-
 
 GEMINI_SYSTEM_PROMPT = """You are the assistant inside DermaCheckerBD, an experimental
 skin-lesion analysis prototype. You help non-specialist users understand the meaning and
@@ -125,89 +87,16 @@ Staff access scope:
 - Do not imply that aggregate totals are a review of individual cases.
 """
 
-
 # Canned responses used when no API key is configured or the API fails.
-# These are short, safe, educational, and clearly labeled as fallbacks.
-CANNED_RESPONSES = [
-    "I'm currently running in offline mode because no Gemini API key is configured. "
-    "I can't give detailed answers right now, but here's the key thing to remember: "
-    "the DermaCheckerBD prototype produces experimental predictions only and is NOT a "
-    "medical diagnosis. If you're concerned about a skin lesion — especially if it's "
-    "changing, bleeding, or growing — please consult a qualified dermatologist promptly.",
-
-    "Offline mode is on (no Gemini key configured). For confidence scores: a higher "
-    "number means the model is more confident in its top-class guess, NOT that the guess "
-    "is medically correct. Even a 99% confidence can be wrong. Treat every output as "
-    "unverified information that needs professional review.",
-
-    "Offline mode is on (no Gemini key configured). For the AI Reliability Check: the "
-    "agreement percentage shows how often the model's top-class prediction stayed the same "
-    "across mild image transforms. A high agreement rate means the model is *stable* on "
-    "this image, not that the prediction is *correct*. Stability and accuracy are "
-    "different things.",
-]
-
 GEMINI_UNAVAILABLE_RESPONSES = {
     "en": "AI services are temporarily unavailable. Please try again later.",
     "bn": "AI সেবাসমূহ সাময়িকভাবে অনুপলব্ধ। অনুগ্রহ করে পরে আবার চেষ্টা করুন।",
 }
 
-GEMINI_INCOMPLETE_RESPONSES = {
-    "en": (
-        "I couldn't complete that reply. Please ask a shorter question or split it "
-        "into smaller questions."
-    ),
-    "bn": (
-        "উত্তরটি সম্পূর্ণ তৈরি করা যায়নি। অনুগ্রহ করে প্রশ্নটি সংক্ষেপে লিখুন "
-        "অথবা কয়েকটি ছোট প্রশ্নে ভাগ করুন।"
-    ),
-}
-
-TRANSIENT_GEMINI_STATUS_CODES = {429, 500, 502, 503, 504}
-
-
-def _is_transient_gemini_error(error):
-    """Recognize retryable provider overload, rate-limit, and server errors."""
-    for value in (
-        getattr(error, "status_code", None),
-        getattr(error, "code", None),
-        getattr(getattr(error, "response", None), "status_code", None),
-    ):
-        try:
-            status = int(value)
-        except (TypeError, ValueError):
-            continue
-        return status in TRANSIENT_GEMINI_STATUS_CODES
-
-    message = str(error).upper()
-    return any(
-        marker in message
-        for marker in (
-            "429", "500", "502", "503", "504", "UNAVAILABLE",
-            "RESOURCE_EXHAUSTED", "DEADLINE_EXCEEDED", "INTERNAL",
-        )
-    )
-
-
-def _hit_output_token_limit(response):
-    """Return whether Gemini explicitly reports that it cut off output tokens."""
-    try:
-        candidates = response.candidates
-        if not candidates:
-            return False
-        finish_reason = getattr(candidates[0], "finish_reason", None)
-    except Exception:
-        return False
-
-    reason = getattr(finish_reason, "name", finish_reason)
-    return str(reason).upper().endswith("MAX_TOKENS")
-
-
 @dataclass
 class GeminiMessage:
-    role: str  # 'user' | 'model'
+    role: str
     content: str
-
 
 class GeminiService:
     _client = None
@@ -221,7 +110,6 @@ class GeminiService:
         if not settings.GEMINI_API_KEY:
             return None
         try:
-            # New SDK
             from google import genai
             from google.genai import types
             client = genai.Client(api_key=settings.GEMINI_API_KEY)
@@ -301,7 +189,6 @@ class GeminiService:
         if cls._asks_about_project_authorship(user_message):
             return PROJECT_ATTRIBUTION_RESPONSES[language]
 
-        # Delegate to the multi-provider cascade.
         from apps.common.services.ai_providers import (
             ChatMessage as ProviderChatMessage,
             FallbackChatService,
@@ -469,33 +356,3 @@ class GeminiService:
             f"{class_summary}." + recent_summary + lesion_summary
             + " These are experimental records, not a medical diagnosis."
         )
-
-    @classmethod
-    def _canned_reply(cls, user_message: str, language: str = "en") -> str:
-        """Pick a canned response. Deterministic for the same input."""
-        msg = (user_message or "").lower()
-        if language == "bn":
-            if any(k in msg for k in ("confidence", "score", "percent", "আস্থা", "স্কোর", "শতাংশ")):
-                return (
-                    "আস্থার স্কোর বেশি হলে বোঝায় মডেলটি তার অনুমানে বেশি নিশ্চিত—"
-                    "ফলাফলটি চিকিৎসাগতভাবে সঠিক, তা নয়। ৯৯% স্কোরও ভুল হতে পারে। "
-                    "এই ফলাফলকে যাচাইহীন তথ্য হিসেবে দেখুন এবং উদ্বেগ থাকলে চর্মরোগ "
-                    "বিশেষজ্ঞের পরামর্শ নিন।"
-                )
-            if any(k in msg for k in ("reliab", "stability", "stable", "agreement", "স্থিতিশীল", "নির্ভরযোগ্য")):
-                return (
-                    "নির্ভরযোগ্যতা যাচাইয়ের মিলের হার দেখায়, ছবিতে সামান্য পরিবর্তন "
-                    "করলে মডেলের প্রধান শ্রেণির অনুমান কতবার একই থাকে। বেশি মিল মানে "
-                    "মডেলটি এই ছবিতে স্থিতিশীল—রোগ নির্ণয় সঠিক, তা নয়।"
-                )
-            return (
-                "আমি এখন অফলাইন মোডে আছি, তাই বিস্তারিত উত্তর দিতে পারছি না। "
-                "DermaCheckerBD-এর ফলাফল পরীক্ষামূলক; এটি চিকিৎসা-নির্ণয় নয় এবং "
-                "ভুল হতে পারে। দাগ বদলালে, রক্তপাত করলে বা বড় হলে দ্রুত যোগ্য "
-                "চর্মরোগ বিশেষজ্ঞের পরামর্শ নিন।"
-            )
-        if any(k in msg for k in ("confidence", "score", "percent")):
-            return CANNED_RESPONSES[1]
-        if any(k in msg for k in ("reliab", "stability", "stable", "agreement")):
-            return CANNED_RESPONSES[2]
-        return CANNED_RESPONSES[0]

@@ -1,7 +1,3 @@
-
-# Render Blueprint for DermaCheckerBD.
-# Create the Neon database first, then set DATABASE_URL in the Render dashboard.
-
 services:
   - type: web
     name: dermacheckerbd-web
@@ -14,12 +10,9 @@ services:
       pip install -r requirements.txt &&
       python manage.py collectstatic --noinput
 
-    # Run migrations and ensure the admin user before starting Gunicorn.
-    # One worker helps keep startup operations serial.
     startCommand: python manage.py migrate --noinput && python manage.py ensure_render_superuser && gunicorn dermacheckerbd.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --timeout 120
 
     envVars:
-      # Django Configuration
       - key: DJANGO_DEBUG
         value: "False"
 
@@ -29,49 +22,38 @@ services:
       - key: DJANGO_ALLOWED_HOSTS
         value: ".onrender.com"
 
-      # Django Superuser
       - key: DJANGO_SUPERUSER_USERNAME
         sync: false
 
       - key: DJANGO_SUPERUSER_PASSWORD
         sync: false
 
-      # Neon PostgreSQL Database
       - key: DATABASE_URL
         sync: false
 
-      # Persistent Image Storage
       - key: CLOUDINARY_URL
         sync: false
 
-      # Gemini Chatbot
       - key: GEMINI_API_KEY
         sync: false
 
       - key: GEMINI_MODEL
         value: gemini-3.0-flash
 
-      # Nearby Doctors (Optional)
       - key: GEOAPIFY_API_KEY
         sync: false
 
-      # Forgot Password OTP e-mail (free Gmail SMTP).
-      # EMAIL_HOST_PASSWORD must be a 16-character Gmail APP PASSWORD,
-      # not the normal Gmail password (see README "Forgot Password").
       - key: EMAIL_HOST_USER
         sync: false
       - key: EMAIL_HOST_PASSWORD
         sync: false
 
-      # ML API Configuration
       - key: ML_MODEL_BACKEND
         value: api
 
-      # API 1: Seven-Class Skin Disease Prediction
       - key: AI_API_URL
         sync: false
 
-      # API 2: Skin vs Non-Skin Validation
       - key: AI_SKIN_API_URL
         sync: false
       - key: AI_SKIN_API_PATH
@@ -79,27 +61,20 @@ services:
       - key: AI_SKIN_API_FILE_FIELD
         value: file
 
-      # API Authentication (if required)
       - key: AI_API_TOKEN
         sync: false
       - key: AI_SKIN_API_TOKEN
         sync: false
 
-      # Request Timeout
       - key: AI_API_TIMEOUT
         value: "120"
 
-      # Seven-Class Skin Disease Model Labels
       - key: ML_MODEL_CLASSES
         value: "akiec,bcc,bkl,df,mel,nv,vasc"
 
-      # Similar Cases Feature
       - key: SIMILAR_CASES_ENABLED
         value: "False"
 
-      # Google Sign-In (django-allauth OAuth 2.0)
-      # Redirect URI in Google Cloud Console must be:
-      #   https://YOUR-APP.onrender.com/oauth/google/login/callback/
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: GOOGLE_CLIENT_SECRET

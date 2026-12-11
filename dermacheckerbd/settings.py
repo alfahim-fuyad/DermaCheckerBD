@@ -1,12 +1,3 @@
-"""
-Django settings for dermacheckerbd (Skin Cancer Prediction Website).
-
-Environment-driven configuration:
-- Local dev: SQLite + debug
-- Production (Render/Neon): PostgreSQL via DATABASE_URL, secure cookies, WhiteNoise
-
- NEVER commit real secrets to git. Use .env locally, Render env vars in prod.
-"""
 from pathlib import Path
 import os
 import dj_database_url
@@ -143,7 +134,6 @@ if not DEBUG and not DATABASE_URL.strip():
 if DATABASE_URL and not DATABASE_URL.startswith("file:"):
     DATABASES = {"default": dj_database_url.parse(DATABASE_URL, conn_max_age=600, ssl_require=True)}
 elif DATABASE_URL.startswith("file:"):
-    # Honor an explicitly configured SQLite file URL.
     sqlite_path = DATABASE_URL[len("file:"):]
     sqlite_path = "/" + sqlite_path.lstrip("/") if not sqlite_path.startswith("/") else sqlite_path
     DATABASES = {
@@ -290,9 +280,9 @@ SERVER_EMAIL = DEFAULT_FROM_EMAIL
 
 # --- Forgot Password (email OTP) tunables ---
 PASSWORD_RESET_OTP_TTL_SECONDS = int(os.environ.get("PASSWORD_RESET_OTP_TTL_SECONDS", "300"))  # 5 minutes
-PASSWORD_RESET_OTP_MAX_ATTEMPTS = int(os.environ.get("PASSWORD_RESET_OTP_MAX_ATTEMPTS", "5"))  # wrong tries per code
+PASSWORD_RESET_OTP_MAX_ATTEMPTS = int(os.environ.get("PASSWORD_RESET_OTP_MAX_ATTEMPTS", "5"))
 PASSWORD_RESET_RESEND_COOLDOWN_SECONDS = int(os.environ.get("PASSWORD_RESET_RESEND_COOLDOWN_SECONDS", "60"))
-PASSWORD_RESET_HOURLY_LIMIT = int(os.environ.get("PASSWORD_RESET_HOURLY_LIMIT", "5"))  # codes per email per hour
+PASSWORD_RESET_HOURLY_LIMIT = int(os.environ.get("PASSWORD_RESET_HOURLY_LIMIT", "5"))
 # Per-IP cap on the reset endpoints (django-ratelimit syntax).
 PASSWORD_RESET_IP_RATE_LIMIT = os.environ.get("PASSWORD_RESET_IP_RATE_LIMIT", "10/m")
 # How long after a verified OTP the user may still submit the new password.
@@ -331,12 +321,6 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
-# --- Profile photo (avatar) uploads on the profile page ---
-# Maximum accepted profile-photo size (default 5 MB); validated in
-# apps/accounts/views.py (AvatarForm) in addition to Django's image checks.
-PROFILE_AVATAR_MAX_BYTES = int(
-    os.environ.get("PROFILE_AVATAR_MAX_BYTES", str(5 * 1024 * 1024))
-)
 STORAGES = {
     "default": {
         "BACKEND": DEFAULT_MEDIA_STORAGE,
@@ -370,7 +354,6 @@ SILENCED_SYSTEM_CHECKS = ["django_ratelimit.E003", "django_ratelimit.W001"]
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         # SessionAuthentication keeps existing browser views working;
-        # TokenAuthentication is what the Flutter app uses.
         "rest_framework.authentication.SessionAuthentication",
         "rest_framework.authentication.TokenAuthentication",
     ],
@@ -398,7 +381,7 @@ if not DEBUG:
     X_FRAME_OPTIONS = "DENY"
 
 # --- File upload limits ---
-DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  # 10 MB hard ceiling
+DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 
 # --- Project-specific feature flags & config ---
@@ -489,8 +472,8 @@ GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.0-flash")
 # Tight timeout (8s) so a slow Gemini response triggers the cascade to
 # Groq quickly instead of making the user wait 30 seconds.
 GEMINI_TIMEOUT = float(os.environ.get("GEMINI_TIMEOUT", "8"))
-CHATBOT_RATE_LIMIT = os.environ.get("CHATBOT_RATE_LIMIT", "10/m")  # 10 msgs/min/user
-CHATBOT_SESSION_TTL = int(os.environ.get("CHATBOT_SESSION_TTL", "1800"))  # 30 min
+CHATBOT_RATE_LIMIT = os.environ.get("CHATBOT_RATE_LIMIT", "10/m")
+CHATBOT_SESSION_TTL = int(os.environ.get("CHATBOT_SESSION_TTL", "1800"))
 
 # ---- Multi-Provider AI Fallback System ----
 # Providers are tried in the order listed below. The first configured
@@ -593,7 +576,7 @@ CHATBOT_DEFER_PERSISTENCE = os.environ.get(
 # Image quality thresholds (Smart Photo Guide)
 IMG_MIN_DIMENSION = int(os.environ.get("IMG_MIN_DIMENSION", "200"))
 IMG_MAX_DIMENSION = int(os.environ.get("IMG_MAX_DIMENSION", "4096"))
-IMG_BLUR_THRESHOLD = float(os.environ.get("IMG_BLUR_THRESHOLD", "100.0"))  # Laplacian variance
+IMG_BLUR_THRESHOLD = float(os.environ.get("IMG_BLUR_THRESHOLD", "100.0"))
 IMG_BRIGHTNESS_MIN = int(os.environ.get("IMG_BRIGHTNESS_MIN", "40"))
 IMG_BRIGHTNESS_MAX = int(os.environ.get("IMG_BRIGHTNESS_MAX", "220"))
 
@@ -647,7 +630,6 @@ GEOAPIFY_TIMEOUT = int(os.environ.get("GEOAPIFY_TIMEOUT", "10"))
 # clicks the same search twice. 300s = 5 minutes.
 GEOAPIFY_CACHE_TTL = int(os.environ.get("GEOAPIFY_CACHE_TTL", "300"))
 
-# Logging (privacy-conscious: do not log image content or PII)
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,

@@ -1,34 +1,3 @@
-"""FastAPI prediction client.
-
-When ``settings.ML_MODEL_BACKEND == "api"`` the Django prediction service
-forwards every uploaded image to a FastAPI service (running ResNet50 in a
-separate process) instead of loading TensorFlow in-process.
-
-Contract with the FastAPI service
----------------------------------
-- Endpoint: ``POST {AI_API_URL}/predict``
-- Multipart form field: ``file``  (a single image)
-- Optional auth: bearer token via ``AI_API_TOKEN``
-- Response JSON shape::
-
-    {
-      "success": true,
-      "predicted_class": "mel",         # one of HAM10000 codes
-      "confidence": 0.8723,             # float in [0, 1]
-      "probabilities": {                # all 7 HAM10000 classes
-        "akiec": 0.0123,
-        "bcc":   0.0456,
-        "bkl":   0.0789,
-        "df":    0.0011,
-        "mel":   0.8723,
-        "nv":    0.0312,
-        "vasc":  0.0006
-      }
-    }
-
-On failure the service may return ``{"success": false, "error": "..."}`` or
-a non-2xx status code; both are translated to :class:`PredictionError`.
-"""
 from __future__ import annotations
 
 import logging
@@ -41,11 +10,24 @@ from django.conf import settings
 
 from apps.common.services.prediction import CLASS_ORDER, PredictionError
 
+_api_session: requests.Session | None = None
+
+def _get_session() -> requests.Session:
+    """Return a shared ``requests.Session`` with HTTP keep-alive enabled.
+
+    Reusing one TCP/TLS connection per process avoids a fresh handshake for
+    every prediction / skin-validation call (an upload with the reliability
+    check makes several of these in a row).
+    """
+    global _api_session
+    if _api_session is None:
+        _api_session = requests.Session()
+    return _api_session
+
 logger = logging.getLogger(__name__)
 
 class NonSkinImageError(PredictionError):
     """Raised when the validation API classifies an upload as non-skin."""
-
 
 def _skin_class_from_response(payload: Any) -> bool:
     """Return the Skin/Non-Skin result from common classifier API payloads.
@@ -106,7 +88,6 @@ def _skin_class_from_response(payload: Any) -> bool:
         "The skin validation service returned an unrecognized classification."
     )
 
-
 def _resolve_skin_api_endpoint() -> str:
     """Resolve a skin API base URL to its configured POST endpoint.
 
@@ -130,7 +111,6 @@ def _resolve_skin_api_endpoint() -> str:
             (parts.scheme, parts.netloc, api_path, parts.query, parts.fragment)
         )
     return endpoint
-
 
 def validate_skin_image(
     image_bytes: bytes,
@@ -191,7 +171,6 @@ def validate_skin_image(
     if not _skin_class_from_response(payload):
         raise NonSkinImageError("This image was classified as non-skin.")
 
-
 def predict_skin_image(image_file) -> Dict[str, Any]:
     """Forward an uploaded image to the FastAPI prediction service.
 
@@ -211,7 +190,6 @@ def predict_skin_image(image_file) -> Dict[str, Any]:
     url = f"{settings.AI_API_URL.rstrip('/')}/predict"
 
     # Rewind to start so the same file object can be re-used by other
-    # services (quality check, wrong-input check) before/after this call.
     try:
         image_file.seek(0)
     except Exception:
@@ -257,7 +235,6 @@ def predict_skin_image(image_file) -> Dict[str, Any]:
     try:
         response.raise_for_status()
     except requests.exceptions.HTTPError as exc:
-        # Try to surface the upstream error message if present.
         try:
             payload = response.json()
             upstream_msg = (payload or {}).get("error") or (payload or {}).get("detail")

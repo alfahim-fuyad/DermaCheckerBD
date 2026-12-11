@@ -1,8 +1,5 @@
-#!/usr/bin/env python3
-"""Django management entry point for dermacheckerbd."""
 import os
 import sys
-
 
 def main():
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "dermacheckerbd.settings")
@@ -14,7 +11,6 @@ def main():
             "PYTHONPATH? Did you forget to activate a virtual environment?"
         ) from exc
     execute_from_command_line(sys.argv)
-
 
 if __name__ == "__main__":
     main()

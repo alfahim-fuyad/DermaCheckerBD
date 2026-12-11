@@ -1,11 +1,8 @@
-"""Database models for the predictor app."""
 from django.conf import settings
 from django.db import models
 
-
 def prediction_image_path(instance, filename):
     return f"uploads/{instance.reference_id}_{filename}"
-
 
 class PredictionRecord(models.Model):
     """A single-image prediction record.
@@ -69,7 +66,6 @@ class PredictionRecord(models.Model):
     # Medical Priority Queue. The "Clear All" action sets this to False
     # instead of deleting the record — so the patient's prediction
     # history, image, and PDF report remain intact while the queue is
-    # emptied for the doctor.
     show_in_queue = models.BooleanField(default=True, db_index=True)
 
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
@@ -94,10 +90,3 @@ class PredictionRecord(models.Model):
 
     def __str__(self):
         return f"Prediction {self.reference_id} ({self.predicted_class})"
-
-    def category_banner_class(self) -> str:
-        return {
-            "benign": "benign",
-            "malignant": "malignant",
-            "pre malignant": "pre-malignant",
-        }.get(self.category, "unknown")

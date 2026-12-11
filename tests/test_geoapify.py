@@ -1,22 +1,3 @@
-"""Tests for the Geoapify Places + Geocoding integration.
-
-These tests exercise:
-- successful Places API responses with the expected facility shape
-- empty results
-- missing API key (503 from the view)
-- timeouts (504 from the view)
-- non-2xx upstream responses (502 from the view)
-- malformed JSON (502 from the view)
-- coordinate validation (out-of-range lat/lon -> 400)
-- radius validation (not in {1,3,5,10} -> 400)
-- geocoding success with multiple matches
-- geocoding with empty results
-- caching: second call hits the cache, not the network
-
-Production never uses mock data — these tests use ``unittest.mock`` to
-patch ``requests.get`` so the Geoapify service is exercised against
-fixtures that mirror the real response shape.
-"""
 from __future__ import annotations
 
 import json
@@ -39,13 +20,12 @@ os.chdir(BASE_DIR)
 
 django.setup()
 
-from django.conf import settings  # noqa: E402
-from django.test import Client, TestCase  # noqa: E402
-from django.core.cache import cache  # noqa: E402
+from django.conf import settings
+from django.test import Client, TestCase
+from django.core.cache import cache
 
 if "testserver" not in settings.ALLOWED_HOSTS:
     settings.ALLOWED_HOSTS = list(settings.ALLOWED_HOSTS) + ["testserver"]
-
 
 # ---------------------------------------------------------------------------
 # Fixtures matching Geoapify's real response shape
@@ -150,7 +130,6 @@ GEOCODE_FIXTURE = {
     ],
 }
 
-
 class _MockResponse:
     def __init__(self, json_data, status_code=200):
         self._json = json_data
@@ -162,7 +141,6 @@ class _MockResponse:
             raise ValueError("No JSON")
         return self._json
 
-
 def _get_csrf(client):
     for path in ("/doctors/", "/accounts/login/", "/", "/predict/"):
         resp = client.get(path)
@@ -173,7 +151,6 @@ def _get_csrf(client):
         if m:
             return m.group(1)
     return "test-csrf-token"
-
 
 # ---------------------------------------------------------------------------
 # Service-layer tests
@@ -351,7 +328,6 @@ class GeoapifyServiceTests(TestCase):
         with mock.patch.object(geoapify.requests, "get",
                                 return_value=_MockResponse(PLACES_FIXTURE)) as m:
             geoapify.search_nearby(latitude=23.7600, longitude=90.3900, radius_km=5)
-            # 0.00003 deg ≈ 3m — same bucket when rounded to 4 decimals
             geoapify.search_nearby(latitude=23.76003, longitude=90.39003, radius_km=5)
         self.assertEqual(m.call_count, 1)
 
@@ -387,7 +363,6 @@ class GeoapifyServiceTests(TestCase):
         self.assertLess(d, 260)
         # Distance from a point to itself is 0
         self.assertAlmostEqual(haversine_km(23.7, 90.4, 23.7, 90.4), 0.0, places=4)
-
 
 # ---------------------------------------------------------------------------
 # View-layer tests
@@ -606,10 +581,8 @@ class DoctorsViewTests(TestCase):
         body = resp.json()
         self.assertEqual(body["error"], "not_configured")
 
-
 # ---------------------------------------------------------------------------
 # Translation completeness check
-# ---------------------------------------------------------------------------
 class DoctorsTranslationTests(TestCase):
     def test_all_doctor_keys_have_bn(self):
         import re
@@ -622,11 +595,9 @@ class DoctorsTranslationTests(TestCase):
         # Also keys used inside JS as window.DERMA.t('docs.xxx', ...)
         keys |= set(re.findall(r"t\('(docs\.[a-z0-9_.-]+)'", tpl))
         self.assertGreater(len(keys), 5, "expected to find several doctor translation keys")
-        # doctor-finder.js holds every docs.* key (bn side)
         bn_keys = set(re.findall(r"['\"](docs\.[a-z0-9_.-]+)['\"]:", trans))
         missing = keys - bn_keys
         self.assertFalse(missing, f"Missing bn translations for: {sorted(missing)}")
-
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

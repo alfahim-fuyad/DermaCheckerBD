@@ -8,9 +8,8 @@
   <title>{% block title %}DermaCheckerBD{% endblock %}</title>
   <link rel="icon" type="image/png" href="{% static 'images/dermacheckerbd-logo.png' %}">
 
-  <!-- Bootstrap 5 -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
-  <!-- Lucide icons -->
+
   <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js" defer></script>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -34,24 +33,20 @@
 
   {% include "includes/footer.html" %}
 
-  <!-- Chatbot floating button + panel (loaded on every page) -->
   {% include "includes/chatbot.html" %}
 
-  <!-- Bootstrap JS bundle -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
-  <!-- Shared Bengali translations: navbar, footer, chatbot, runtime keys (all pages) -->
+
   <script src="{% static 'js/i18n/common.js' %}" defer></script>
-  <!-- Per-page Bengali translations: each template loads its own file below -->
+
   {% block page_i18n %}{% endblock %}
   <script src="{% static 'js/main.js' %}" defer></script>
-  <script>
-    // Make CSRF token available to JS
-    window.DERMA = {
+  <script>    window.DERMA = {
       csrf: "{{ csrf_token }}",
       isAuthed: {{ request.user.is_authenticated|yesno:"true,false" }},
       language: "{{ ui_language }}",
     };
-  </script>
+</script>
   {% block extra_scripts %}{% endblock %}
 
   {% if messages %}
@@ -65,17 +60,15 @@
         </div>
       {% endfor %}
     </div>
-    <script>
-      document.addEventListener('DOMContentLoaded', function () {
+    <script>      document.addEventListener('DOMContentLoaded', function () {
         document.querySelectorAll('.toast').forEach(t => bootstrap.Toast.getOrCreateInstance(t).show());
       });
-    </script>
+</script>
   {% endif %}
 
-  <script>
-    document.addEventListener('DOMContentLoaded', function () {
+  <script>    document.addEventListener('DOMContentLoaded', function () {
       if (window.lucide) window.lucide.createIcons();
     });
-  </script>
+</script>
 </body>
 </html>

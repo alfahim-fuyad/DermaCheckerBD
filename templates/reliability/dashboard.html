@@ -14,7 +14,6 @@
       a prediction is correct.
     </p>
 
-    <!-- Documented model metrics -->
     <div class="app-card mb-4">
       <div class="d-flex justify-content-between align-items-start mb-3 flex-wrap gap-2">
         <div>
@@ -54,7 +53,6 @@
       </div>
     </div>
 
-    <!-- Saved per-image stability -->
     <div class="app-card mb-4 dashboard-chart-card">
       <h2 class="h5 mb-1" data-i18n="rd.saved_stability">Your saved prediction stability</h2>
       <p class="text-muted small mb-3" data-i18n="rd.stability_scope">
@@ -94,7 +92,6 @@
       {% endif %}
     </div>
 
-    <!-- Conceptual explainer -->
     <div class="row g-4 mb-4">
       <div class="col-md-6">
         <div class="app-card h-100">
@@ -134,8 +131,7 @@
 {% block extra_scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer crossorigin="anonymous"></script>
 {{ recent_stability|json_script:"reliability-stability-data" }}
-<script>
-  document.addEventListener('DOMContentLoaded', function () {
+<script>  document.addEventListener('DOMContentLoaded', function () {
     var canvas = document.getElementById('stabilityChart');
     if (!canvas) return;
     if (!window.Chart) {

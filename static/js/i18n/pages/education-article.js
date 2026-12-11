@@ -1,10 +1,3 @@
-/* DermaCheckerBD — বাংলা অনুবাদ: Library Article
- * ফাইল: static/js/i18n/pages/education-article.js
- * প্রিফিক্স: article
- *
- * এই পেজটি নিজের অনুবাদ ফাইল base.html-এর {% block page_i18n %} ব্লকে লোড করে।
- * শেয়ার্ড কীগুলো (navbar, footer, chatbot, quality/server ইত্যাদি) common.js-এ।
- */
 (function () {
   'use strict';
 
@@ -12,10 +5,8 @@
   window.DERMA_TRANSLATIONS.bn = window.DERMA_TRANSLATIONS.bn || {};
   window.DERMA_TRANSLATIONS.en = window.DERMA_TRANSLATIONS.en || {};
 
-
-  // English overrides for server-rendered Bengali content
   Object.assign(window.DERMA_TRANSLATIONS.en, {
-    // article.abcde-rule
+
     "article.abcde-rule.body.0.heading": "What is the ABCDE rule?",
     "article.abcde-rule.body.0.text": "The ABCDE rule is a screening tool that helps you decide whether a mole warrants a dermatologist's attention. It is not a diagnostic tool — only a professional examination (and biopsy if needed) can confirm or rule out melanoma. Use it as part of a monthly full-body self-examination.",
     "article.abcde-rule.body.1.heading": "A — Asymmetry",
@@ -32,7 +23,7 @@
     "article.abcde-rule.body.6.text": "Some melanomas do not fit the ABCDE rule — nodular melanoma, for example, can be small, symmetric, and uniform in colour. The \"ugly duckling sign\" (a mole that looks different from all the others) is an additional screening tool. If you are concerned about any lesion, professional examination is needed regardless of the ABCDE score.",
     "article.abcde-rule.summary": "A simple five-point checklist that dermatologists teach patients to self-screen for the warning signs of melanoma.",
     "article.abcde-rule.title": "The ABCDE Rule for Spotting Melanoma",
-    // article.self-exam
+
     "article.self-exam.body.0.heading": "Why monthly?",
     "article.self-exam.body.0.text": "Most skin cancers, including melanoma, are first detected by the patient or their partner — not by a clinician. Monthly self-examination helps you build a mental baseline so that any change becomes noticeable. Combined with annual professional skin exams for high-risk individuals, it catches most concerning lesions early.",
     "article.self-exam.body.1.heading": "What you need",
@@ -45,7 +36,7 @@
     "article.self-exam.body.4.text": "Any change you can see, feel, or photograph over 2–3 months warrants examination. Photograph any concerning lesion next to a ruler with the date — this helps the dermatologist judge whether it is truly evolving.",
     "article.self-exam.summary": "A 10-minute monthly routine that catches new and changing lesions early — when treatment is most effective.",
     "article.self-exam.title": "How to Perform a Monthly Skin Self-Examination",
-    // article.sun-protection
+
     "article.sun-protection.body.0.heading": "Why it matters",
     "article.sun-protection.body.0.text": "Ultraviolet (UV) rays from the sun (and tanning beds) damage the DNA in skin cells. Cumulative damage drives most skin cancers, including basal cell carcinoma, squamous cell carcinoma, and melanoma. The UV index forecast is widely available — when the index is 3 or higher, sun protection is recommended for all skin types.",
     "article.sun-protection.body.1.heading": "Sunscreen",
@@ -60,7 +51,7 @@
     "article.sun-protection.body.5.text": "Avoid tanning beds entirely. The International Agency for Research on Cancer classifies UV tanning devices as Group 1 carcinogens (the same category as tobacco and asbestos).",
     "article.sun-protection.summary": "UV exposure is the main modifiable risk factor for skin cancer. Practical, evidence-based sun-protection habits.",
     "article.sun-protection.title": "Sun Protection: The Most Important Habit for Preventing Skin Cancer",
-    // article.when-to-see-doctor
+
     "article.when-to-see-doctor.body.0.heading": "Urgent (within days)",
     "article.when-to-see-doctor.body.0.text": "A lesion that is bleeding on its own, growing rapidly, painful, or a sore that has not healed for 3+ weeks. A pigmented lesion that meets any one ABCDE criterion, especially \"Evolving\". A new dark spot under a nail (especially the thumb or big toe) that is not from injury.",
     "article.when-to-see-doctor.body.1.heading": "Soon (within weeks)",

@@ -1,28 +1,6 @@
-"""Predefined FAQ list for anonymous (logged-out) chatbot users.
-
-SECURITY / RESOURCE CONTRACT:
-- These responses are returned to anonymous visitors WITHOUT calling the
-  Gemini API. They keep Render memory and CPU usage flat regardless of
-  anonymous traffic.
-- Answers are static, educational, and reviewed to match the project's
-  existing medical disclaimer. They never claim to diagnose.
-- Logged-in users continue to receive the full Gemini-powered chatbot —
-  this module is only consulted when ``request.user.is_authenticated``
-  is False.
-
-Each FAQ exposes:
-    id        – stable slug used by the chatbot frontend (FAQ button payload)
-    question  – {en, bn} short label shown on the button
-    answer    – {en, bn} pre-written reply (HTML allowed: b, i, em, strong,
-                code, br, ul, ol, li, p — same allowlist as Gemini replies)
-
-The list is intentionally kept to 7 items so the FAQ button bar stays
-compact on mobile.
-"""
 from __future__ import annotations
 
 from typing import List, Dict, Optional
-
 
 # 7 predefined FAQs (must stay at 7 — tests rely on this count).
 FAQS: List[Dict[str, object]] = [
@@ -224,9 +202,27 @@ FAQS: List[Dict[str, object]] = [
     },
 ]
 
-# Map for O(1) lookup by id.
+_KEYWORD_MAP = {
+    "what_is": ("dermacheckerbd", "derma checker", "what is this", "এটা কী", "এটি কী"),
+    "accuracy": ("accura", "confiden", "score", "reliab", "নির্ভুল", "আস্থা"),
+    "photo_guide": ("upload", "photo", "image", "picture", "ছবি", "আপলোড"),
+    "class_names": ("class", "mel", "nv", "bcc", "akiec", "vasc", "শ্রেণি", "ক্লাস"),
+    "disclaimer": ("diagnos", "medical advice", "safe", "নির্ণয়", "চিকিৎসা"),
+    "find_doctor": ("doctor", "dermatologist", "hospital", "nearby", "চিকিৎসক", "হাসপাতাল"),
+    "signup": ("sign up", "signup", "login", "log in", "register", "অ্যাকাউন্ট", "লগ"),
+}
+
 FAQS_BY_ID: Dict[str, Dict[str, object]] = {item["id"]: item for item in FAQS}
 
+FAQ_IDS: frozenset = frozenset(str(item["id"]) for item in FAQS)
+
+_LIST_FAQS_BY_LANG: Dict[str, List[Dict[str, str]]] = {
+    lang: [
+        {"id": str(item["id"]), "question": str(item["question"][lang])}
+        for item in FAQS
+    ]
+    for lang in ("en", "bn")
+}
 
 def list_faqs(language: str = "en") -> List[Dict[str, str]]:
     """Return a lightweight, JSON-serializable list of FAQ id + question.
@@ -236,12 +232,7 @@ def list_faqs(language: str = "en") -> List[Dict[str, str]]:
     only when a FAQ is actually selected (so we do not leak every answer
     into the page HTML for anonymous visitors).
     """
-    lang = "bn" if language == "bn" else "en"
-    return [
-        {"id": str(item["id"]), "question": str(item["question"][lang])}
-        for item in FAQS
-    ]
-
+    return _LIST_FAQS_BY_LANG["bn" if language == "bn" else "en"]
 
 def get_faq_answer(faq_id: str, language: str = "en") -> Optional[str]:
     """Return the canned answer for a FAQ id, or None if unknown."""
@@ -250,7 +241,6 @@ def get_faq_answer(faq_id: str, language: str = "en") -> Optional[str]:
     if not item:
         return None
     return str(item["answer"][lang])
-
 
 def find_faq_id_by_text(text: str, language: str = "en") -> Optional[str]:
     """Best-effort match a free-text question to one of the 7 FAQs.
@@ -277,16 +267,7 @@ def find_faq_id_by_text(text: str, language: str = "en") -> Optional[str]:
         q = str(item["question"][lang]).strip().lower().rstrip("?।!.")
         if q and q in needle:
             return str(item["id"])
-    # Keyword fallback for very short typed queries.
-    keyword_map = {
-        "what_is": ("dermacheckerbd", "derma checker", "what is this", "এটা কী", "এটি কী"),
-        "accuracy": ("accura", "confiden", "score", "reliab", "নির্ভুল", "আস্থা"),
-        "photo_guide": ("upload", "photo", "image", "picture", "ছবি", "আপলোড"),
-        "class_names": ("class", "mel", "nv", "bcc", "akiec", "vasc", "শ্রেণি", "ক্লাস"),
-        "disclaimer": ("diagnos", "medical advice", "safe", "নির্ণয়", "চিকিৎসা"),
-        "find_doctor": ("doctor", "dermatologist", "hospital", "nearby", "চিকিৎসক", "হাসপাতাল"),
-        "signup": ("sign up", "signup", "login", "log in", "register", "অ্যাকাউন্ট", "লগ"),
-    }
+    keyword_map = _KEYWORD_MAP
     for faq_id, keywords in keyword_map.items():
         if any(kw in needle for kw in keywords):
             return faq_id

@@ -8,29 +8,16 @@
   <div class="container-xl" style="max-width: 56rem;">
     <span class="app-badge mb-3"><i data-lucide="user" style="width:14px;height:14px;"></i> <span data-i18n="profile.eyebrow">Account</span></span>
 
-    <!-- Profile hero: avatar + identity -->
     <div class="app-card profile-hero mb-4">
-      <form method="post" enctype="multipart/form-data" id="avatar-form" class="profile-hero-avatar-col">
-        {% csrf_token %}
-        <label class="avatar-wrap" for="{{ avatar_form.avatar.id_for_label }}" data-i18n-title="profile.change_photo" title="Change profile photo">
+      <div class="profile-hero-avatar-col">
+        <div class="avatar-wrap">
           {% if patient_profile.avatar %}
             <img src="{{ patient_profile.avatar.url }}" alt="Profile photo of {{ display_name }}" class="avatar-img">
           {% else %}
             <span class="avatar-initials" aria-hidden="true">{{ avatar_initials }}</span>
           {% endif %}
-          <span class="avatar-edit-badge" aria-hidden="true"><i data-lucide="camera"></i></span>
-        </label>
-        <input type="file" name="avatar" accept="image/png,image/jpeg,image/webp,image/*" id="{{ avatar_form.avatar.id_for_label }}" class="visually-hidden" data-max-bytes="{{ avatar_max_bytes }}">
-        <div class="avatar-actions" id="avatar-actions">
-          <button type="submit" name="save_avatar" class="btn app-btn-primary btn-sm" id="avatar-save-btn" data-i18n="profile.save_photo">Save photo</button>
-          {% if patient_profile.avatar %}
-            <button type="submit" name="remove_avatar" class="btn app-btn-outline-danger btn-sm" data-i18n="profile.remove_photo">Remove photo</button>
-          {% endif %}
         </div>
-        <p class="avatar-hint small text-muted mb-0" id="avatar-hint" data-i18n="profile.avatar_hint" data-i18n-param-mb="{{ avatar_max_mb }}">JPG, PNG or WebP — up to {{ avatar_max_mb }} MB.</p>
-        {% for error in avatar_form.avatar.errors %}<div class="text-danger small mt-2" data-i18n-server>{{ error }}</div>{% endfor %}
-        {% for error in avatar_form.non_field_errors %}<div class="text-danger small mt-2" data-i18n-server>{{ error }}</div>{% endfor %}
-      </form>
+      </div>
 
       <div class="profile-hero-info">
         <h1 class="profile-hero-name mb-1">{{ display_name }}</h1>
@@ -55,7 +42,6 @@
       </div>
     </div>
 
-    <!-- Quick actions -->
     <div class="row g-4 mb-2">
       <div class="col-md-6">
         <div class="app-card app-card-feature h-100">
@@ -77,7 +63,6 @@
       </div>
     </div>
 
-    <!-- Account details -->
     <div class="app-card mb-4">
       <div class="d-flex justify-content-between align-items-center mb-3">
         <h2 class="h5 mb-0" data-i18n="profile.details">Profile details</h2>
@@ -119,7 +104,6 @@
       </dl>
     </div>
 
-    <!-- Edit form -->
     <div class="app-card mb-4" id="edit-profile">
       <h2 class="h5 mb-3" data-i18n="profile.edit_profile">Edit profile</h2>
       <form method="post">
@@ -183,65 +167,4 @@
 
 {% block page_i18n %}
   <script src="{% static 'js/i18n/pages/profile.js' %}" defer></script>
-{% endblock %}
-
-{% block extra_scripts %}
-  <script>
-    // Profile-photo upload: instant preview inside the avatar circle and a
-    // client-side size check. The server re-validates type, size and
-    // dimensions before anything is saved.
-    document.addEventListener('DOMContentLoaded', function () {
-      var input = document.getElementById('{{ avatar_form.avatar.id_for_label }}');
-      var wrap = document.querySelector('.profile-hero .avatar-wrap');
-      var saveBtn = document.getElementById('avatar-save-btn');
-      var hint = document.getElementById('avatar-hint');
-      var form = document.getElementById('avatar-form');
-      if (!input || !wrap) return;
-
-      var maxBytes = parseInt(input.getAttribute('data-max-bytes') || '5242880', 10);
-
-      // Hide "Save photo" until a new photo is chosen (JS only; without JS
-      // the button stays visible and the flow still works).
-      if (saveBtn && form) saveBtn.classList.add('d-none');
-
-      input.addEventListener('change', function () {
-        var file = input.files && input.files[0];
-        if (!file) return;
-        if (file.size > maxBytes) {
-          window.alert(
-            'That image is ' + (file.size / (1024 * 1024)).toFixed(1) +
-            ' MB. Please choose a photo of ' +
-            Math.round(maxBytes / (1024 * 1024)) + ' MB or less.'
-          );
-          input.value = '';
-          return;
-        }
-        if (!file.type || file.type.indexOf('image/') !== 0) {
-          window.alert('Please choose an image file (JPG, PNG or WebP).');
-          input.value = '';
-          return;
-        }
-        var reader = new FileReader();
-        reader.onload = function (e) {
-          var img = wrap.querySelector('.avatar-img');
-          if (!img) {
-            img = document.createElement('img');
-            img.className = 'avatar-img';
-            img.alt = 'Selected profile photo preview';
-            var initials = wrap.querySelector('.avatar-initials');
-            if (initials) initials.remove();
-            wrap.insertBefore(img, wrap.querySelector('.avatar-edit-badge'));
-          }
-          img.src = e.target.result;
-          wrap.classList.add('avatar-previewing');
-        };
-        reader.readAsDataURL(file);
-        if (saveBtn) {
-          saveBtn.classList.remove('d-none');
-          saveBtn.focus();
-        }
-        if (hint) hint.classList.add('d-none');
-      });
-    });
-  </script>
 {% endblock %}

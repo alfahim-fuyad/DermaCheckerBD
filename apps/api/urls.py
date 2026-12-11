@@ -1,4 +1,3 @@
-"""Mobile REST API URL routes (consumed by the Flutter app)."""
 from django.urls import path
 from rest_framework.authtoken.views import obtain_auth_token
 
@@ -39,7 +38,6 @@ urlpatterns = [
     path("education/", views.education_index_view, name="education_index"),
     path("education/classes/<str:code>/", views.education_class_detail_view, name="education_class"),
     path("education/articles/<str:slug>/", views.education_article_view, name="education_article"),
-    # Misc
     path("classes/", views.classes_view, name="classes"),
     path("questionnaire/", views.questionnaire_view, name="questionnaire"),
 ]

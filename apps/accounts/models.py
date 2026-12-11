@@ -2,7 +2,6 @@ from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
-
 class PatientProfile(models.Model):
     """Demographics owned by one signed-in account."""
 
@@ -29,7 +28,6 @@ class PatientProfile(models.Model):
     location = models.CharField(max_length=255, blank=True)
     # Optional profile photo shown on the profile page (uploaded via the
     # avatar form in apps/accounts/views.py). Storage follows the project's
-    # STORAGES["default"] backend (local disk in dev, Cloudinary in prod).
     avatar = models.ImageField(
         upload_to="avatars/",
         blank=True,
@@ -39,7 +37,6 @@ class PatientProfile(models.Model):
 
     def __str__(self):
         return f"Patient profile for {self.user.get_username()}"
-
 
 class PasswordResetOTP(models.Model):
     """One single-use 6-digit code e-mailed during "Forgot password".

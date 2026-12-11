@@ -1,4 +1,3 @@
-"""Tests for production-safe media storage selection."""
 from django.core.exceptions import ImproperlyConfigured
 from django.test import SimpleTestCase
 
@@ -7,7 +6,6 @@ from dermacheckerbd.storage import (
     LOCAL_MEDIA_STORAGE,
     resolve_media_storage_backend,
 )
-
 
 class MediaStorageSettingsTests(SimpleTestCase):
     def test_local_development_uses_media_root_without_cloudinary(self):

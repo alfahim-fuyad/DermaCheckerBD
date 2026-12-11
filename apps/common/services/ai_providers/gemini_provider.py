@@ -1,10 +1,3 @@
-"""Gemini provider — primary in the fallback cascade.
-
-This adapter wraps the existing ``google-genai`` SDK initialization
-that ``apps.common.services.gemini.GeminiService`` already performs.
-It keeps the same system prompt construction and response handling so
-behavioural parity is preserved for authenticated users.
-"""
 from __future__ import annotations
 
 import logging
@@ -29,46 +22,31 @@ from .base import (
 
 logger = logging.getLogger(__name__)
 
-
-def _is_transient_gemini_status(status: int) -> bool:
-    return status in {429, 500, 502, 503, 504}
-
-
 def _call_with_timeout(func, timeout_seconds: float):
     """Run ``func`` in a worker thread with a hard ``timeout_seconds`` deadline.
 
     The google-genai SDK does not expose a per-call timeout that covers the
-    full generate_content round-trip, so we wrap the blocking call in a
-    single-shot thread pool. If the worker doesn't finish in time we abandon
-    it (the underlying HTTP request will eventually complete and be
-    discarded) and raise ``ProviderTimeoutError`` so the cascade falls
-    through to the next provider quickly.
+    full generate_content round-trip, so the blocking call runs in a
+    single-shot thread pool. On timeout the executor is shut down without
+    waiting (``wait=False``) so the request thread returns immediately and
+    the cascade falls through to the next provider; the abandoned worker
+    finishes in the background and its thread ends when the underlying HTTP
+    call completes.
     """
     from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeout
-    from .base import ProviderTimeoutError
 
     if timeout_seconds <= 0:
         return func()
-    # Reuse a single-thread pool per call. Creating the executor is cheap;
-    # the pool is shut down immediately after the call returns or times out.
-    with ThreadPoolExecutor(max_workers=1, thread_name_prefix="gemini-timeout") as executor:
+    executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="gemini-timeout")
+    try:
         future = executor.submit(func)
-        try:
-            return future.result(timeout=timeout_seconds)
-        except FuturesTimeout:
-            # Worker is still running; we deliberately abandon it. The
-            # ThreadPoolExecutor.__exit__ will block on shutdown until the
-            # worker finishes, which defeats the timeout. To avoid that,
-            # we cancel the future (best-effort) and DO NOT wait for the
-            # worker — the `with` block's __exit__ would block, so we
-            # detach by setting _shutdown to False via a private attribute
-            # hack that is safe on CPython.
-            # Simpler: just propagate the timeout; the abandoned thread
-            # will keep running but won't block the cascade.
-            raise ProviderTimeoutError(
-                f"Gemini call exceeded {timeout_seconds:.1f}s timeout"
-            )
-
+        return future.result(timeout=timeout_seconds)
+    except FuturesTimeout:
+        raise ProviderTimeoutError(
+            f"Gemini call exceeded {timeout_seconds:.1f}s timeout"
+        )
+    finally:
+        executor.shutdown(wait=False)
 
 class GeminiProvider(BaseAIProvider):
     """Google Gemini — primary provider."""
@@ -94,11 +72,11 @@ class GeminiProvider(BaseAIProvider):
         if not api_key:
             return None
         try:
-            from google import genai  # type: ignore
+            from google import genai
             cls._client = genai.Client(api_key=api_key)
             cls._client_model = getattr(settings, "GEMINI_MODEL", "") or cls.default_model
             return cls._client
-        except Exception as e:  # pragma: no cover - import-time guard
+        except Exception as e:
             logger.warning("Could not initialize google-genai client: %s", e)
             return None
 
@@ -161,7 +139,6 @@ class GeminiProvider(BaseAIProvider):
             # timeout, so we wrap the blocking call in a worker thread
             # with a hard deadline. If the worker doesn't finish in time
             # we abandon it and raise ProviderTimeoutError, which the
-            # cascade turns into a cooldown + fall-through to Groq.
             response = _call_with_timeout(
                 lambda: client.models.generate_content(
                     model=cls._client_model or cls._model(),
@@ -188,7 +165,6 @@ class GeminiProvider(BaseAIProvider):
                 "Gemini returned an empty response", status_code=None
             )
 
-        # Token usage is best-effort; some response objects expose it.
         prompt_tokens = None
         completion_tokens = None
         usage = getattr(response, "usage_metadata", None)
@@ -246,7 +222,7 @@ class GeminiProvider(BaseAIProvider):
         if client is None:
             raise ProviderUnavailableError("Gemini API key not configured")
 
-        from google.genai import types  # type: ignore
+        from google.genai import types
 
         contents: List[Dict[str, Any]] = []
         for m in history:
@@ -270,7 +246,6 @@ class GeminiProvider(BaseAIProvider):
             for event in stream:
                 chunk = getattr(event, "text", None)
                 if not chunk:
-                    # Some events carry parts instead of a top-level .text.
                     try:
                         parts = event.candidates[0].content.parts
                         chunk = " ".join(
@@ -284,7 +259,6 @@ class GeminiProvider(BaseAIProvider):
             raise
         except Exception as e:
             raise _map_gemini_exception(e) from e
-
 
 def _map_gemini_exception(error: Exception) -> ProviderError:
     """Translate a google-genai / google-api-core exception to our hierarchy."""
@@ -313,7 +287,6 @@ def _map_gemini_exception(error: Exception) -> ProviderError:
         return classify_http_error(int(status_code), str(error))
 
     # SDK raises google.api_core.exceptions.* subclasses; fall back to
-    # message inspection when no status code is available.
     if "RESOURCE_EXHAUSTED" in message_upper:
         if "QUOTA" in message_upper or "BILLING" in message_upper:
             return QuotaExhaustedError(str(error))

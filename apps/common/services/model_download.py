@@ -1,4 +1,3 @@
-"""Download the configured Keras model from a public Google Drive link."""
 import logging
 import os
 import tempfile
@@ -8,7 +7,6 @@ from pathlib import Path
 from django.conf import settings
 
 logger = logging.getLogger(__name__)
-
 
 def download_model_if_missing():
     """Download the model atomically when a Drive URL is configured.

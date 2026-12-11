@@ -1,35 +1,3 @@
-"""Minimal FastAPI mock server — drop-in stand-in for the real ResNet50
-service while you develop the Django integration locally.
-
-Run:
-    pip install "fastapi<0.115" uvicorn python-multipart pillow
-    python scripts/mock_fastapi.py
-    # -> listens on http://127.0.0.1:8000
-
-Then in Django's .env:
-    ML_MODEL_BACKEND=api
-    AI_API_URL=http://127.0.0.1:8000
-
-It returns deterministic, plausible-looking probabilities that follow
-the EXACT same JSON shape the real service is expected to return:
-
-    {
-      "success": true,
-      "predicted_class": "nv",
-      "confidence": 0.6210,
-      "probabilities": {"akiec": 0.05, "bcc": 0.05, ..., "nv": 0.62, ...}
-    }
-
-The probabilities are seeded from the uploaded file's first 1024 bytes —
-the same file always produces the same prediction. This is enough to
-verify the Django -> FastAPI round-trip end-to-end without needing the
-actual Keras model.
-
-NOTE: Install ``fastapi<0.115`` if you hit ``ForwardRef('UploadFile')``
-resolution errors — newer FastAPI + pydantic 2.14 combos are sometimes
-picky about the UploadFile type adapter.
-"""
-
 import hashlib
 import io
 import math
@@ -43,7 +11,6 @@ CLASS_ORDER = ["akiec", "bcc", "bkl", "df", "mel", "nv", "vasc"]
 
 app = FastAPI(title="DermaCheckerBD Mock AI", version="0.1.0")
 
-# Allow local Django (any port) to call us during development.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:8001", "http://127.0.0.1:8001",
@@ -52,11 +19,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-
 @app.get("/health")
 def health():
     return JSONResponse({"status": "ok"})
-
 
 @app.post("/predict")
 async def predict(file: UploadFile = File(...)):
@@ -77,11 +42,10 @@ async def predict(file: UploadFile = File(...)):
     # produces the same prediction.
     h = hashlib.sha1(raw[:1024]).digest()
     seeds = list(h[:7])
-    base = [-0.4, -0.2, -0.1, -1.2, 0.2, 1.6, -1.0]  # bias toward 'nv'
+    base = [-0.4, -0.2, -0.1, -1.2, 0.2, 1.6, -1.0]
     noise = [(b - 128) / 128.0 for b in seeds]
     logits = [b + n * 1.2 for b, n in zip(base, noise)]
 
-    # Softmax with temperature 0.6 (peaks the distribution a bit).
     t = 0.6
     z = [x / t for x in logits]
     m = max(z)
@@ -97,7 +61,6 @@ async def predict(file: UploadFile = File(...)):
         "confidence": probabilities[CLASS_ORDER[top_idx]],
         "probabilities": probabilities,
     })
-
 
 if __name__ == "__main__":
     import uvicorn

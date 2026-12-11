@@ -1,19 +1,3 @@
-"""Nearby Doctors & Hospitals — Geoapify Places API integration.
-
-The page itself (GET /doctors/) only renders the template with config.
-The actual API calls happen server-side via two JSON endpoints:
-
-- POST /doctors/search/  -> takes {latitude, longitude, radius_km,
-                              dermatologists_only?} and returns a list
-                              of facilities (no API key in response).
-- POST /doctors/geocode/  -> takes {query} and returns a list of
-                              matching locations (the JS then calls
-                              /doctors/search/ with the first match).
-
-The API key is read from settings.GEOAPIFY_API_KEY and is NEVER passed
-to the browser. Both endpoints require a CSRF token (sent by the
-frontend on every POST) which closes cross-origin abuse vectors.
-"""
 from __future__ import annotations
 
 import io
@@ -52,7 +36,6 @@ from .forms import ReviewUpdateForm
 
 logger = logging.getLogger(__name__)
 
-
 def medical_queue_access_required(view):
     """Allow doctors with the queue permission and Django staff/admin users."""
     @wraps(view)
@@ -69,7 +52,6 @@ def medical_queue_access_required(view):
         return view(request, *args, **kwargs)
 
     return wrapped
-
 
 @ensure_csrf_cookie
 @require_http_methods(["GET"])
@@ -97,7 +79,6 @@ def finder_view(request):
         "map_attribution": "© OpenStreetMap contributors, © Geoapify",
     })
 
-
 def _client_language(request) -> str:
     """Pick a 2-letter language code from the derma_lang cookie, falling
     back to the request's Accept-Language header."""
@@ -108,7 +89,6 @@ def _client_language(request) -> str:
     if accept.startswith("bn"):
         return "bn"
     return "en"
-
 
 @require_POST
 def search_view(request):
@@ -152,7 +132,6 @@ def search_view(request):
         )
     except GeoapifyError as exc:
         # Map known error types to HTTP status codes so the frontend
-        # can show a tailored message.
         msg = str(exc)
         if "not configured" in msg:
             status_code = 503  # service unavailable
@@ -161,14 +140,13 @@ def search_view(request):
             status_code = 400
             err_code = "invalid_input"
         elif "must be one of" in msg:
-            # radius_km not in ALLOWED_RADIUS_KM
             status_code = 400
             err_code = "invalid_input"
         elif "took too long" in msg or "busy" in msg:
             status_code = 504  # gateway timeout
             err_code = "timeout"
         else:
-            status_code = 502  # bad gateway (upstream issue)
+            status_code = 502
             err_code = "upstream_error"
         return JsonResponse(
             {"success": False, "error": err_code, "message": msg},
@@ -176,7 +154,6 @@ def search_view(request):
         )
 
     return JsonResponse(result)
-
 
 @require_POST
 def geocode_view(request):
@@ -224,7 +201,6 @@ def geocode_view(request):
 
     return JsonResponse(result)
 
-
 PRIORITIES = {
     "p1": {
         "label": "P1 — High",
@@ -243,14 +219,12 @@ PRIORITIES = {
     },
 }
 
-
 def _priority_for(record):
     code = (record.predicted_class or "").lower()
     for key in ("p1", "p2"):
         if code in PRIORITIES[key]["classes"]:
             return key, PRIORITIES[key]
     return "p3", PRIORITIES["p3"]
-
 
 def _medical_queue(request):
     queryset = PredictionRecord.objects.select_related(
@@ -341,7 +315,6 @@ def _medical_queue(request):
     }
     return records, filters
 
-
 @require_http_methods(["GET"])
 @medical_queue_access_required
 def panel_view(request):
@@ -367,7 +340,6 @@ def panel_view(request):
         "query_string": request.GET.urlencode(),
     })
 
-
 @require_http_methods(["POST"])
 @medical_queue_access_required
 def review_update_view(request, reference_id):
@@ -391,7 +363,6 @@ def review_update_view(request, reference_id):
         return_to = reverse("doctors:panel")
     return redirect(return_to)
 
-
 @require_http_methods(["GET", "POST"])
 @medical_queue_access_required
 def delete_record_view(request, reference_id):
@@ -404,7 +375,6 @@ def delete_record_view(request, reference_id):
         return redirect("doctors:panel")
 
     return render(request, "doctors/confirm_delete.html", {"record": record})
-
 
 @require_http_methods(["POST"])
 @medical_queue_access_required
@@ -425,7 +395,6 @@ def clear_all_view(request):
         "Patient histories, images, and reports were preserved."
     )
     return redirect("doctors:panel")
-
 
 @require_http_methods(["GET"])
 @medical_queue_access_required

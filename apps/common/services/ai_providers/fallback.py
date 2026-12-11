@@ -1,37 +1,10 @@
-"""Fallback orchestration: try providers in configured order, with cooldowns.
-
-The ``FallbackChatService`` is the single entry point the chatbot view
-calls. It:
-
-    1. Builds the provider-agnostic system prompt (delegating to the
-       existing Gemini prompt builders so the safety contract and
-       account/staff scoping remain unchanged).
-    2. Walks ``settings.CHATBOT_PROVIDER_ORDER`` (default
-       ``["groq", "openrouter", "gemini"]``).
-    3. Skips providers that are on cooldown or not configured.
-    4. Calls the first available provider. On a retryable error it
-       records a cooldown, logs the failure via ``ChatUsageLog``, and
-       tries the next provider.
-    5. Enforces a hard ``CHATBOT_CASCADE_DEADLINE_SECONDS`` total budget
-       across every provider attempt — if the cascade runs long, it
-       stops and returns the canned reply so the chatbot never feels
-       unresponsive.
-    6. On exhaustion of every provider, returns the existing canned
-       failure response so the UI never breaks.
-
-The service also persists conversation turns to ``ChatConversation`` /
-``ChatMessage`` for authenticated users, and writes a ``ChatUsageLog``
-row for every provider attempt (success or failure). Both writes are
-deferred via ``transaction.on_commit`` (when ``CHATBOT_DEFER_PERSISTENCE``
-is True, the default) so they never block the chatbot reply.
-"""
 from __future__ import annotations
 
 import json
 import logging
 import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple, Type
+from typing import Any, Dict, List, Optional, Type
 
 from django.conf import settings
 from django.db import transaction
@@ -42,7 +15,6 @@ from .base import (
     ProviderError,
     ProviderUnavailableError,
     ProviderResult,
-    ProviderTimeoutError,
 )
 from .cooldown import CooldownTracker, CooldownEntry
 from .gemini_provider import GeminiProvider
@@ -51,13 +23,13 @@ from .openrouter_provider import OpenRouterProvider
 
 logger = logging.getLogger(__name__)
 
+_any_configured_cache = None
 
 PROVIDER_REGISTRY: Dict[str, Type[BaseAIProvider]] = {
     "gemini": GeminiProvider,
     "groq": GroqProvider,
     "openrouter": OpenRouterProvider,
 }
-
 
 @dataclass
 class FallbackResult:
@@ -68,7 +40,7 @@ class FallbackResult:
     """
 
     text: str
-    provider: str  # "gemini" | "groq" | "openrouter" | "canned"
+    provider: str
     model: str = ""
     latency_ms: int = 0
     success: bool = True
@@ -81,7 +53,6 @@ class FallbackResult:
     def offline(self) -> bool:
         """True when no provider was able to answer (canned reply returned)."""
         return self.provider == "canned"
-
 
 class FallbackChatService:
     """Cascade through providers, applying cooldowns and writing usage logs."""
@@ -209,7 +180,7 @@ class FallbackChatService:
                     str(e)[:300],
                 )
                 continue
-            except Exception as e:  # pragma: no cover - defensive
+            except Exception as e:
                 logger.exception("Unexpected error from provider %s: %s", slug, e)
                 cd = CooldownTracker.set(slug, "unexpected_error")
                 cooldowns_set.append(cd)
@@ -231,7 +202,6 @@ class FallbackChatService:
                 )
                 continue
 
-            # Success.
             attempt = cls._attempt_record(
                 slug,
                 configured=True,
@@ -313,12 +283,32 @@ class FallbackChatService:
 
     @classmethod
     def is_any_configured(cls) -> bool:
-        """True when at least one provider can serve authenticated users."""
-        return any(
+        """True when at least one provider can serve authenticated users.
+
+        The result only depends on process-constant settings, so it is
+        cached against a fingerprint of the values that can change it
+        (provider order + the three API keys). This keeps the check out of
+        every template render without going stale under override_settings.
+        """
+        global _any_configured_cache
+        order = tuple(
+            getattr(settings, "CHATBOT_PROVIDER_ORDER", ["groq", "openrouter", "gemini"])
+        )
+        fingerprint = (
+            order,
+            getattr(settings, "GROQ_API_KEY", ""),
+            getattr(settings, "OPENROUTER_API_KEY", ""),
+            getattr(settings, "GEMINI_API_KEY", ""),
+        )
+        if _any_configured_cache is not None and _any_configured_cache[0] == fingerprint:
+            return _any_configured_cache[1]
+        result = any(
             PROVIDER_REGISTRY[slug].is_configured()
-            for slug in getattr(settings, "CHATBOT_PROVIDER_ORDER", ["groq", "openrouter", "gemini"])
+            for slug in order
             if slug in PROVIDER_REGISTRY
         )
+        _any_configured_cache = (fingerprint, result)
+        return result
 
     # ------------------------------------------------------------------ #
     # System-prompt construction (delegates to existing Gemini prompts)
@@ -391,7 +381,6 @@ Signed-in user access scope:
         is_authenticated: bool,
         is_staff: bool,
     ) -> str:
-        # Defer the import to avoid a circular dependency at module load.
         from apps.common.services.gemini import GeminiService
 
         if is_staff and context and GeminiService._asks_about_staff_dashboard(user_message):
@@ -407,7 +396,6 @@ Signed-in user access scope:
 
     # ------------------------------------------------------------------ #
     # Persistence + logging
-    # ------------------------------------------------------------------ #
     @staticmethod
     def _attempt_record(
         slug: str,
@@ -539,10 +527,9 @@ Signed-in user access scope:
                         model=model,
                     ),
                 ])
-                # Bound conversation size so it never grows unbounded.
                 DBChatMessage.trim_to_last(conversation, keep=keep)
                 conversation.save(update_fields=["updated_at"])
-            except Exception:  # pragma: no cover - persistence never breaks chat
+            except Exception:
                 logger.warning("Could not persist chat turn", exc_info=True)
 
         if getattr(settings, "CHATBOT_DEFER_PERSISTENCE", True):

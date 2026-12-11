@@ -1,4 +1,3 @@
-"""Serializers for the mobile REST API."""
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
@@ -7,12 +6,10 @@ from apps.accounts.models import PatientProfile
 from apps.predictor.models import PredictionRecord
 from apps.tracker.models import FollowUpPhoto, LesionRecord
 
-
 class PatientProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = PatientProfile
         fields = ("phone", "sex", "age", "location")
-
 
 class UserSerializer(serializers.ModelSerializer):
     profile = PatientProfileSerializer(required=False)
@@ -38,7 +35,6 @@ class UserSerializer(serializers.ModelSerializer):
             profile_serializer.save()
         return instance
 
-
 class SignupSerializer(serializers.ModelSerializer):
     password = serializers.CharField(
         write_only=True, validators=[validate_password]
@@ -60,7 +56,6 @@ class SignupSerializer(serializers.ModelSerializer):
             profile_serializer.is_valid(raise_exception=True)
             PatientProfile.objects.create(user=user, **profile_serializer.validated_data)
         return user
-
 
 class PredictionRecordSerializer(serializers.ModelSerializer):
     confidence_percent = serializers.SerializerMethodField()
@@ -92,7 +87,6 @@ class PredictionRecordSerializer(serializers.ModelSerializer):
         from django.urls import reverse
         return reverse("api:prediction_pdf", args=[obj.reference_id])
 
-
 class FollowUpPhotoSerializer(serializers.ModelSerializer):
     image_url = serializers.SerializerMethodField()
 
@@ -105,7 +99,6 @@ class FollowUpPhotoSerializer(serializers.ModelSerializer):
             return obj.image.url
         except (ValueError, AttributeError):
             return ""
-
 
 class LesionRecordSerializer(serializers.ModelSerializer):
     photos = FollowUpPhotoSerializer(many=True, read_only=True)

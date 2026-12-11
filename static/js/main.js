@@ -1,7 +1,3 @@
-/* DermaCheckerBD — global frontend JS */
-
-// Defined while the deferred scripts are loading so page-specific DOM-ready
-// handlers can use translations regardless of their listener order.
 window.DERMA = window.DERMA || {};
 window.DERMA.t = function (key, fallback, params) {
   var lang = (window.DERMA && window.DERMA.language) || 'en';
@@ -30,23 +26,15 @@ window.DERMA.category = function (category) {
     : category;
 };
 
-/**
- * Wrap every <input type="password"> inside an .auth-card (login, signup,
- * password change) with a show/hide toggle button. Works for any number of
- * password fields and survives Django's crispy-forms rendering.
- */
 function initializePasswordToggles() {
   var inputs = document.querySelectorAll('.auth-card input[type="password"]');
   Array.prototype.forEach.call(inputs, function (input) {
     if (input.dataset.toggleReady === '1') { return; }
     input.dataset.toggleReady = '1';
 
-    // Find the existing input wrapper (crispy-forms wraps each field in
-    // .mb-3). If we cannot find one, create our own.
     var wrapper = input.closest('.mb-3') || input.parentElement;
     if (!wrapper.classList.contains('password-field')) {
-      // Build a dedicated wrapper so the toggle can be absolutely positioned
-      // relative to the input.
+
       var fieldWrapper = document.createElement('div');
       fieldWrapper.className = 'password-field';
       input.parentNode.insertBefore(fieldWrapper, input);
@@ -82,7 +70,7 @@ function initializePasswordToggles() {
       toggle.setAttribute('aria-pressed', show ? 'true' : 'false');
       toggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
       toggle.setAttribute('title', show ? 'Hide password' : 'Show password');
-      // Keep keyboard focus on the toggle (not the input) for screen readers.
+
       toggle.focus();
     });
 
@@ -437,7 +425,7 @@ function initializeLanguageToggle() {
       'No search performed yet.': 'docs.no_search',
       'Prediction could not be completed. Please try again later.': 'server.prediction_failed',
       'Please correct the errors below.': 'server.correct_errors',
-      // Forgot Password (6-digit e-mail OTP) flash messages.
+
       'If that e-mail address is registered, a 6-digit code has been sent. It expires in 5 minutes.': 'pw.server.code_sent',
       'A new 6-digit code has been sent. It expires in 5 minutes.': 'pw.server.code_resent',
       "You've requested too many codes. Please try again in an hour.": 'pw.server.hourly_limit',
@@ -513,7 +501,7 @@ function initializeLanguageToggle() {
       b.classList.toggle('btn-secondary', isActive);
       b.classList.toggle('btn-outline-secondary', !isActive);
     });
-    // Apply translations
+
     applyTranslations(lang);
     try { localStorage.setItem('derma_lang', lang); } catch (e) {}
     var cookie = 'derma_lang=' + lang + '; Path=/; Max-Age=31536000; SameSite=Lax';
@@ -526,8 +514,6 @@ function initializeLanguageToggle() {
   // captured baseline).
   captureOriginals();
 
-  // A first-party cookie keeps Django and the chatbot in sync on later
-  // requests. Keep the prior localStorage preference as a one-time fallback.
   var saved = null;
   var cookieMatch = document.cookie.match(/(?:^|;\s*)derma_lang=(bn|en)(?:;|$)/);
   if (cookieMatch) saved = cookieMatch[1];

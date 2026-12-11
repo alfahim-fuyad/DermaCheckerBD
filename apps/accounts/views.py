@@ -1,5 +1,3 @@
-"""User account views: signup, login (use Django's built-in), profile,
-dashboard, and the Forgot Password flow (6-digit e-mail OTP)."""
 from collections import Counter
 from datetime import timedelta
 
@@ -17,13 +15,13 @@ from django.contrib.auth.forms import (
 from django.core import signing
 from django.core.validators import RegexValidator
 from django.db.models import Count
+from django.db.models.functions import TruncDate
 from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods
 from django_ratelimit.decorators import ratelimit
-from PIL import Image
 
 from apps.common.services.prediction import PredictionService
 from apps.accounts import otp as otp_service
@@ -31,13 +29,11 @@ from apps.accounts.models import PatientProfile, PasswordResetOTP
 from apps.predictor.models import PredictionRecord
 from apps.tracker.models import LesionRecord
 
-
 class SignupForm(UserCreationForm):
     """Built-in Django user creation form, no custom fields."""
 
     class Meta(UserCreationForm.Meta):
         fields = ("username",)
-
 
 class EmailOrUsernameAuthenticationForm(AuthenticationForm):
     """Login form whose first field accepts a username OR the account e-mail.
@@ -75,65 +71,6 @@ class EmailOrUsernameAuthenticationForm(AuthenticationForm):
         password_field.widget.attrs.setdefault("autocomplete", "current-password")
         password_field.widget.attrs.setdefault("placeholder", "Your password")
         password_field.widget.attrs.setdefault("data-i18n-ph", "auth.password_ph")
-
-
-class AvatarForm(forms.ModelForm):
-    """Upload or replace the account's profile photo (optional)."""
-
-    class Meta:
-        model = PatientProfile
-        fields = ("avatar",)
-
-    def clean_avatar(self):
-        """Validate type, size and dimensions of the uploaded profile photo."""
-        avatar = self.cleaned_data.get("avatar")
-        if not avatar:
-            return avatar
-        if avatar.size and avatar.size > settings.PROFILE_AVATAR_MAX_BYTES:
-            raise forms.ValidationError(
-                "That image is too large. Please upload a photo of 5 MB or "
-                "less."
-            )
-        try:
-            with Image.open(avatar) as image:
-                image.verify()  # rejects corrupt or non-image content
-        except Exception:
-            raise forms.ValidationError(
-                "That file doesn't look like a valid image. Please upload a "
-                "JPG, PNG or WebP photo."
-            )
-        avatar.seek(0)
-        try:
-            with Image.open(avatar) as image:
-                width, height = image.size
-        except Exception:
-            raise forms.ValidationError(
-                "The image could not be read. Please try another photo."
-            )
-        if width < 64 or height < 64:
-            raise forms.ValidationError(
-                "The image is too small. Please upload a photo of at least "
-                "64\u00d764 pixels."
-            )
-        if width > 4096 or height > 4096:
-            raise forms.ValidationError(
-                "The image is too large. Please upload a photo of at most "
-                "4096\u00d74096 pixels."
-            )
-        return avatar
-
-
-def _delete_stored_avatar(name):
-    """Best-effort delete of a stored avatar file (never blocks the flow)."""
-    if not name:
-        return
-    try:
-        PatientProfile._meta.get_field("avatar").storage.delete(name)
-    except Exception:
-        # A stale file on the storage backend must not break the profile
-        # page; it can be cleaned up by the operator later.
-        pass
-
 
 class ProfileForm(forms.ModelForm):
     """Edit the account's display name and email address."""
@@ -173,7 +110,6 @@ class ProfileForm(forms.ModelForm):
             user.save()
         return user
 
-
 class ForgotPasswordForm(forms.Form):
     """Step 1 of the password reset: just the account e-mail."""
 
@@ -187,7 +123,6 @@ class ForgotPasswordForm(forms.Form):
             "placeholder": "you@example.com",
         }),
     )
-
 
 class OTPForm(forms.Form):
     """Step 2 of the password reset: the 6-digit code from the e-mail."""
@@ -211,7 +146,6 @@ class OTPForm(forms.Form):
         }),
     )
 
-
 class PatientProfileForm(forms.ModelForm):
     """Patient contact and demographic details."""
 
@@ -231,7 +165,6 @@ class PatientProfileForm(forms.ModelForm):
             }),
         }
 
-
 @require_http_methods(["GET", "POST"])
 def signup_view(request):
     if request.user.is_authenticated:
@@ -249,50 +182,19 @@ def signup_view(request):
         form = SignupForm()
     return render(request, "registration/signup.html", {"form": form})
 
-
 @login_required
 @require_http_methods(["GET", "POST"])
 def profile_view(request):
     user = request.user
     patient_profile, _ = PatientProfile.objects.get_or_create(user=user)
-    avatar_form = AvatarForm(instance=patient_profile)
     if request.method == "POST":
-        if "save_avatar" in request.POST:
-            # Profile-photo upload/replace; the details forms stay unbound.
-            # NOTE: the previous file name must be read from the database
-            # before the bound form runs — a bound ModelForm assigns the
-            # uploaded file onto the instance during validation, which would
-            # otherwise clobber the old name (and lose the "avatars/" prefix).
-            previous_name = (
-                PatientProfile.objects.filter(pk=patient_profile.pk)
-                .values_list("avatar", flat=True)
-                .first()
-            )
-            avatar_form = AvatarForm(
-                request.POST, request.FILES, instance=patient_profile
-            )
-            if avatar_form.is_valid():
-                avatar_form.save()
-                if previous_name and previous_name != patient_profile.avatar.name:
-                    _delete_stored_avatar(previous_name)
-                messages.success(request, "Your profile photo has been updated.")
-                return redirect("account_profile")
-            form = ProfileForm(instance=user)
-            details_form = PatientProfileForm(instance=patient_profile)
-        elif "remove_avatar" in request.POST:
-            _delete_stored_avatar(patient_profile.avatar.name)
-            patient_profile.avatar = None
-            patient_profile.save(update_fields=["avatar"])
-            messages.success(request, "Your profile photo has been removed.")
+        form = ProfileForm(request.POST, instance=user)
+        details_form = PatientProfileForm(request.POST, instance=patient_profile)
+        if form.is_valid() and details_form.is_valid():
+            form.save()
+            details_form.save()
+            messages.success(request, "Your profile has been updated.")
             return redirect("account_profile")
-        else:
-            form = ProfileForm(request.POST, instance=user)
-            details_form = PatientProfileForm(request.POST, instance=patient_profile)
-            if form.is_valid() and details_form.is_valid():
-                form.save()
-                details_form.save()
-                messages.success(request, "Your profile has been updated.")
-                return redirect("account_profile")
     else:
         form = ProfileForm(instance=user)
         details_form = PatientProfileForm(instance=patient_profile)
@@ -308,17 +210,13 @@ def profile_view(request):
         "form": form,
         "patient_profile": patient_profile,
         "details_form": details_form,
-        "avatar_form": avatar_form,
         "display_name": display_name,
         "avatar_initials": initials,
-        "avatar_max_bytes": settings.PROFILE_AVATAR_MAX_BYTES,
-        "avatar_max_mb": settings.PROFILE_AVATAR_MAX_BYTES // (1024 * 1024),
         "predictions_count": PredictionRecord.objects.filter(user=user).count(),
         "tracked_lesions": LesionRecord.objects.filter(user=user).count(),
         "recent_predictions": PredictionRecord.objects.filter(user=user).order_by("-created_at")[:5],
     }
     return render(request, "registration/profile.html", ctx)
-
 
 @login_required
 def dashboard_view(request):
@@ -340,18 +238,20 @@ def dashboard_view(request):
 
     total_predictions = predictions_qs.count()
     total_tracker = tracker_qs.count()
-    reports_available = total_predictions  # each prediction has a PDF
+    reports_available = total_predictions
 
-    # 7-day activity
+    # 7-day activity (one grouped query instead of one COUNT per day)
     today = timezone.now().date()
     days = [today - timedelta(days=i) for i in range(6, -1, -1)]
-    daily_counts = []
-    for d in days:
-        next_day = d + timedelta(days=1)
-        c = predictions_qs.filter(
-            created_at__date__gte=d, created_at__date__lt=next_day
-        ).count()
-        daily_counts.append({"date": d.isoformat(), "count": c})
+    counts_by_day = dict(
+        predictions_qs
+        .filter(created_at__date__gte=days[0], created_at__date__lt=today + timedelta(days=1))
+        .annotate(day=TruncDate("created_at"))
+        .values("day")
+        .annotate(n=Count("id"))
+        .values_list("day", "n")
+    )
+    daily_counts = [{"date": d.isoformat(), "count": counts_by_day.get(d, 0)} for d in days]
 
     # Per-class distribution
     class_dist_qs = (
@@ -361,6 +261,7 @@ def dashboard_view(request):
         .order_by("-n")
     )
     counts_by_class = {row["predicted_class"]: row["n"] for row in class_dist_qs}
+    class_metadata = PredictionService.class_metadata()
     class_distribution = [
         {
             "code": meta["code"],
@@ -368,15 +269,15 @@ def dashboard_view(request):
             "category": meta["category"],
             "count": counts_by_class.get(meta["code"], 0),
         }
-        for meta in PredictionService.class_metadata()
+        for meta in class_metadata
     ]
 
-    # Category totals
+    # Category totals (one grouped query instead of loading every record)
     category_counts = Counter(
-        {item["category"]: 0 for item in PredictionService.class_metadata()}
+        {item["category"]: 0 for item in class_metadata}
     )
-    for r in predictions_qs:
-        category_counts[r.category] += 1
+    for row in predictions_qs.values("category").annotate(n=Count("id")):
+        category_counts[row["category"]] += row["n"]
     # normalise keys for display
     category_distribution = [
         {"category": cat, "count": n}
@@ -455,7 +356,6 @@ def dashboard_view(request):
     }
     return render(request, "registration/dashboard.html", ctx)
 
-
 # ---------------------------------------------------------------------------
 # Forgot Password (6-digit e-mail OTP)
 #
@@ -467,20 +367,17 @@ def dashboard_view(request):
 # Every response is identical whether or not the e-mail belongs to an
 # account, so the flow cannot reveal registered addresses. The OTP details
 # live in apps/accounts/otp.py and the PasswordResetOTP model.
-# ---------------------------------------------------------------------------
 
-_RESET_SALT = "derma.pwreset"          # domain-separated signer for reset tokens
+_RESET_SALT = "derma.pwreset"
 _STAGE_REQUEST = "request"              # token stage: e-mail submitted, awaiting OTP
 _STAGE_VERIFIED = "verified"            # token stage: OTP verified, may set password
-_REQUEST_TOKEN_MAX_AGE = 1800           # 30 min to finish the whole request stage
-
+_REQUEST_TOKEN_MAX_AGE = 1800
 
 def _make_reset_token(email, stage):
     """Signed, timestamped session value binding the flow to one e-mail."""
     return signing.TimestampSigner(salt=_RESET_SALT).sign_object(
         {"email": email, "stage": stage}
     )
-
 
 def _read_reset_token(token, stage, max_age):
     """Return the e-mail inside *token* if valid for *stage*, else None."""
@@ -494,13 +391,11 @@ def _read_reset_token(token, stage, max_age):
         return None
     return str(data.get("email") or "")
 
-
 def _pwreset_session_email(request, stage):
     token = request.session.get("pwreset_token")
     if not token:
         return None
     return _read_reset_token(token, stage, _REQUEST_TOKEN_MAX_AGE)
-
 
 def _remaining_cooldown(email):
     """Seconds left before another code may be requested (0 = allowed)."""
@@ -514,11 +409,9 @@ def _remaining_cooldown(email):
     elapsed = (timezone.now() - latest.created_at).total_seconds()
     return max(0, int(settings.PASSWORD_RESET_RESEND_COOLDOWN_SECONDS - elapsed) + 1)
 
-
 def _is_ip_limited(request):
     """True when django-ratelimit flagged this request (block=False)."""
     return bool(getattr(request, "limited", False))
-
 
 @never_cache
 @ratelimit(key="ip", rate=settings.PASSWORD_RESET_IP_RATE_LIMIT, method="POST", block=False)
@@ -553,7 +446,6 @@ def forgot_password_view(request):
                         {"form": form},
                         status=429 if "Too many" in error_message else 200,
                     )
-            # Identical response for unknown addresses — no enumeration.
             request.session["pwreset_token"] = _make_reset_token(
                 email, _STAGE_REQUEST
             )
@@ -566,7 +458,6 @@ def forgot_password_view(request):
     else:
         form = ForgotPasswordForm()
     return render(request, "registration/forgot_password.html", {"form": form})
-
 
 @never_cache
 @ratelimit(key="ip", rate=settings.PASSWORD_RESET_IP_RATE_LIMIT, method="POST", block=False)
@@ -629,7 +520,6 @@ def verify_otp_view(request):
         },
     )
 
-
 @never_cache
 @ratelimit(key="ip", rate=settings.PASSWORD_RESET_IP_RATE_LIMIT, method="POST", block=False)
 @require_http_methods(["POST"])
@@ -655,13 +545,11 @@ def resend_otp_view(request):
         if not ok:
             messages.error(request, error_message)
             return redirect("verify_otp")
-    # Same response for unknown addresses — no enumeration.
     messages.success(
         request,
         "A new 6-digit code has been sent. It expires in 5 minutes.",
     )
     return redirect("verify_otp")
-
 
 @never_cache
 @sensitive_post_parameters()
@@ -685,7 +573,7 @@ def reset_password_view(request):
         )
         return redirect("forgot_password")
     user = otp_service.find_user_by_email(email)
-    if user is None:  # the account disappeared mid-flow
+    if user is None:
         request.session.pop("pwreset_token", None)
         return redirect("forgot_password")
     if request.method == "POST":
@@ -695,7 +583,7 @@ def reset_password_view(request):
             otp_service.invalidate_all(email)
             otp_service.send_password_changed_notice(user)
             request.session.pop("pwreset_token", None)
-            request.session.cycle_key()  # hygiene after an auth-state change
+            request.session.cycle_key()
             messages.success(
                 request,
                 "Your password has been changed. Please sign in with the "

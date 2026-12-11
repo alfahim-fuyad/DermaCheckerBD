@@ -1,7 +1,5 @@
-
 {% load static %}
 
-<!-- Floating Gemini Chatbot -->
 <div id="chatbotFab" class="chatbot-fab" aria-hidden="false">
     <button
         id="chatbotToggle"
@@ -30,7 +28,7 @@
     data-message-url="{% url 'chatbot:message' %}"
     data-stream-url="{% url 'chatbot:message_stream' %}"
 >
-    <!-- Chatbot Header -->
+
     <header class="chatbot-head">
 
         <div class="chatbot-head-id">
@@ -86,7 +84,6 @@
         </div>
     </header>
 
-    <!-- Chat Messages -->
     <div
         id="chatbotMessages"
         class="chatbot-messages"
@@ -95,7 +92,6 @@
         aria-atomic="false"
     >
 
-        <!-- Welcome Message -->
         <div class="chatbot-msg chatbot-msg-bot">
             <div
                 class="chatbot-msg-bubble"
@@ -109,7 +105,6 @@
             >{% if chatbot_role == "staff" %}I can answer public site questions and provide anonymized site-wide totals. I cannot access usernames or individual records.{% elif request.user.is_authenticated %}I can answer public site questions and summarize your own dashboard. I only see your aggregate prediction totals and class counts, not your images or another user's records. I don't diagnose.{% else %}I can answer 7 predefined questions for guests. Tap a button below, or sign in for detailed personalized answers. I don't diagnose.{% endif %}</div>
         </div>
 
-        <!-- Guest FAQ -->
         {% if not request.user.is_authenticated and chatbot_faqs %}
             <div
                 class="chatbot-faqs"
@@ -132,7 +127,6 @@
 
     </div>
 
-    <!-- Chatbot Input -->
     <form id="chatbotForm" class="chatbot-form">
 
         <input
@@ -167,7 +161,6 @@
 
     </form>
 
-    <!-- Offline Notice -->
     {% if not chatbot_configured %}
         <div class="chatbot-offline-note" data-i18n="chatbot.offline">
             <i data-lucide="info" class="me-1"></i>

@@ -1,12 +1,9 @@
-"""End-to-end HTTP smoke test for the multi-provider chatbot views."""
 from django.test.utils import setup_databases
 from django.test.runner import DiscoverRunner
-
 
 def _clear_cache():
     from django.core.cache import cache
     cache.clear()
-
 
 def main():
     runner = DiscoverRunner(verbosity=0)
@@ -152,7 +149,6 @@ def main():
     assert r.json()["order"] == ["groq", "openrouter", "gemini"]
     print("    PASS\n")
 
-    # --- 10. /chatbot/usage/ requires staff ---
     print("[10] /chatbot/usage/ requires staff access")
     _clear_cache()
     r = client.get("/chatbot/usage/")
@@ -162,7 +158,6 @@ def main():
 
     print("=== All HTTP smoke tests passed ===")
     runner.teardown_databases(old_config)
-
 
 if __name__ == "__main__":
     main()

@@ -1,23 +1,11 @@
-/* DermaCheckerBD — Mobile Responsive Fixes
- *
- * This file contains ONLY @media queries for mobile screens (max-width: 991.98px
- * and below). It is loaded AFTER all other CSS files so its rules take
- * precedence on mobile without affecting the desktop layout at all.
- *
- * Desktop styles (>= 992px) are completely unchanged.
- */
-
-/* ============ TABLET & BELOW (≤ 991.98px) ============ */
 @media (max-width: 991.98px) {
 
-  /* Navbar: full-width collapse panel, no horizontal overflow */
   .navbar-collapse {
     width: 100%;
     max-height: 75vh;
     overflow-y: auto;
   }
 
-  /* Dropdown menus inside the collapsed navbar: full-width, no absolute positioning */
   .navbar-nav .dropdown-menu {
     position: static;
     width: 100%;
@@ -35,15 +23,11 @@
     word-break: break-word;
   }
 
-  /* Language toggle + sign-out in collapsed nav: stack vertically */
   .navbar-nav .nav-language-item,
   .navbar-nav > .nav-item:last-child {
     margin-top: 0.5rem;
   }
 
-  /* Sign out: match the EN/বাংলা toggle buttons (.lang-toggle-btn) so both
-     rows share the same height, padding, font size and corner radius.
-     Red outline/text from .app-btn-outline-danger are preserved. */
   .navbar-nav .app-btn-outline-danger {
     display: inline-flex;
     align-items: center;
@@ -54,25 +38,21 @@
     border-radius: var(--bs-btn-border-radius, 0.25rem);
   }
 
-  /* Containers: remove negative margins that cause horizontal scroll */
   .container-xl,
   .container-fluid {
     padding-left: 1rem;
     padding-right: 1rem;
   }
 
-  /* Sections: reduce vertical padding on tablet */
   .section {
     padding-left: 0.5rem;
     padding-right: 0.5rem;
   }
 
-  /* Doctor finder: map + results stack vertically, map gets a sane height */
   .doctors-map {
     height: 320px;
   }
 
-  /* Doctor panel: header buttons stack full-width */
   .doctor-panel-header > div:last-child {
     width: 100%;
     flex-direction: column;
@@ -82,21 +62,17 @@
     width: 100%;
   }
 
-  /* Predict history table: wrap in scroll container if not already */
   .predictor-history-table {
     font-size: 0.85rem;
   }
 
-  /* Multi-image compare: thumbnail row wraps */
   .multi-image-thumbnails {
     flex-wrap: wrap;
   }
 }
 
-/* ============ MOBILE (≤ 575.98px) ============ */
 @media (max-width: 575.98px) {
 
-  /* ---- Global typography & spacing ---- */
   body {
     font-size: 15px;
   }
@@ -105,25 +81,21 @@
   h3 { font-size: 1.15rem; }
   h4 { font-size: 1.05rem; }
 
-  /* Containers: tight gutters */
   .container-xl,
   .container-fluid {
     padding-left: 0.85rem;
     padding-right: 0.85rem;
   }
 
-  /* Sections: compact spacing */
   .section {
     padding: 1.75rem 0;
   }
 
-  /* Cards: less padding on mobile */
   .app-card {
     padding: 1.1rem;
     border-radius: var(--radius-md);
   }
 
-  /* ---- Navbar brand ---- */
   .navbar-brand .brand-text {
     font-size: 1.1rem;
   }
@@ -133,7 +105,6 @@
   }
   .nav-spacer { height: 60px; }
 
-  /* ---- Buttons: full-width on mobile for primary actions ---- */
   .app-btn-primary,
   .app-btn-outline-primary,
   .btn.app-btn-primary,
@@ -143,26 +114,22 @@
     justify-content: center;
   }
 
-  /* Button groups inside cards/headers stack vertically */
   .d-flex.flex-wrap.gap-2 .btn,
   .d-flex.flex-wrap.gap-3 .btn {
     flex: 1 1 auto;
   }
 
-  /* ---- Forms ---- */
   .form-control,
   .form-select,
   .app-form-control {
-    font-size: 16px; /* prevents iOS zoom on focus */
+    font-size: 16px;
   }
 
-  /* Auth cards (login/signup): fit screen */
   .auth-card {
     margin: 0.5rem;
     padding: 1.25rem;
   }
 
-  /* ---- Home hero ---- */
   .hero {
     padding: 1.5rem 0 2rem;
   }
@@ -176,7 +143,6 @@
     flex: 1 1 100%;
   }
 
-  /* ---- Scan panel (home demo) ---- */
   .scan-panel {
     aspect-ratio: 1 / 1;
     padding: 1rem;
@@ -189,15 +155,13 @@
   }
   .scan-status-pill { font-size: 0.65rem; padding: 0.2rem 0.5rem; }
 
-  /* ---- Tables: scroll wrapper ---- */
   .table-responsive {
     -webkit-overflow-scrolling: touch;
   }
   .doctor-queue-table {
-    min-width: 1200px; /* keep horizontal scroll; reduce from 1500 */
+    min-width: 1200px;
   }
 
-  /* ---- Doctor panel ---- */
   .doctor-panel-header {
     flex-direction: column;
     align-items: stretch !important;
@@ -219,7 +183,6 @@
     padding: 0.85rem;
   }
 
-  /* ---- Doctor finder ---- */
   .doctors-controls .d-flex {
     flex-direction: column;
     align-items: stretch !important;
@@ -239,7 +202,6 @@
     max-height: 400px;
   }
 
-  /* ---- Predictor upload page ---- */
   .upload-area {
     padding: 1.5rem 0.75rem;
   }
@@ -253,7 +215,6 @@
     max-width: 100%;
   }
 
-  /* ---- Predictor result page ---- */
   .prediction-report {
     padding: 1rem 0 2rem;
   }
@@ -290,7 +251,6 @@
     grid-template-columns: 1fr !important;
   }
 
-  /* ---- Dashboard ---- */
   .dashboard-stats-grid,
   .dashboard-quick-actions {
     grid-template-columns: 1fr !important;
@@ -305,7 +265,6 @@
     padding: 0.85rem !important;
   }
 
-  /* ---- Tracker ---- */
   .tracker-detail-grid,
   .tracker-form-grid {
     grid-template-columns: 1fr !important;
@@ -314,18 +273,15 @@
     grid-template-columns: repeat(2, 1fr) !important;
   }
 
-  /* ---- Education ---- */
   .education-class-grid,
   .education-article-grid {
     grid-template-columns: 1fr !important;
   }
 
-  /* ---- Reliability ---- */
   .reliability-dashboard-grid {
     grid-template-columns: 1fr !important;
   }
 
-  /* ---- Multi-image compare ---- */
   .multi-image-compare-grid {
     grid-template-columns: 1fr !important;
   }
@@ -336,12 +292,10 @@
     width: 100%;
   }
 
-  /* ---- Questionnaire ---- */
   .questionnaire-options {
     grid-template-columns: 1fr !important;
   }
 
-  /* ---- Chatbot: near-full-screen on mobile ---- */
   .chatbot-fab-btn {
     width: 52px;
     height: 52px;
@@ -391,14 +345,13 @@
     padding: 0.5rem;
   }
   .chatbot-input {
-    font-size: 16px; /* prevent iOS zoom */
+    font-size: 16px;
   }
   .chatbot-offline-note {
     font-size: 0.75rem;
     padding: 0.5rem 0.75rem;
   }
 
-  /* ---- Modal (Clear All etc.): full-width with margins ---- */
   .modal-dialog {
     margin: 0.5rem;
   }
@@ -409,32 +362,26 @@
     flex: 1 1 auto;
   }
 
-  /* ---- Footer ---- */
   footer.app-footer {
     padding: 1.5rem 0 1rem;
   }
 
-  /* Footer top section: reduce vertical gap between columns */
   footer .row.g-4 {
     --bs-gutter-y: 1.5rem;
     padding-top: 1.5rem !important;
     padding-bottom: 0.5rem !important;
   }
 
-  /* Footer link columns: force full-width stack on mobile
-     (template uses col-6 which is too cramped on small phones) */
   footer .col-6 {
     flex: 0 0 100%;
     max-width: 100%;
   }
 
-  /* Footer headings: left-aligned, slightly smaller */
   footer .footer-h {
     font-size: 0.72rem;
     margin-bottom: 0.65rem;
   }
 
-  /* Footer link lists: tighter spacing, left-aligned */
   footer .footer-links {
     flex-direction: column;
     gap: 0;
@@ -448,7 +395,6 @@
     font-size: 0.85rem;
   }
 
-  /* Brand description column: center the logo + text on mobile */
   footer .col-lg-4 .d-flex {
     justify-content: flex-start;
   }
@@ -456,7 +402,6 @@
     font-size: 0.85rem;
   }
 
-  /* Footer bottom row: center both items, stack with proper spacing */
   footer .footer-bottom {
     padding: 1rem 0 0.5rem;
   }
@@ -475,7 +420,6 @@
     display: inline-block;
   }
 
-  /* ---- Misc: prevent horizontal overflow anywhere ---- */
   img {
     max-width: 100%;
     height: auto;
@@ -493,19 +437,16 @@
     padding: 0.3rem 0.65rem;
   }
 
-  /* ---- Buttons in d-flex rows: wrap properly ---- */
   .d-flex.gap-2,
   .d-flex.gap-3 {
     flex-wrap: wrap;
   }
 
-  /* ---- Pagination: compact ---- */
   .pagination .page-link {
     padding: 0.4rem 0.6rem;
     font-size: 0.85rem;
   }
 
-  /* ---- Empty states ---- */
   .empty-state .empty-icon {
     width: 3rem;
     height: 3rem;
@@ -516,35 +457,29 @@
   }
 }
 
-/* ============ VERY SMALL MOBILE (≤ 360px) ============ */
 @media (max-width: 360px) {
   .chatbot-msg-bubble { max-width: 92%; }
   .chatbot-faq-btn { font-size: 0.7rem; }
 
-  /* Navbar brand: hide the text on very small screens to save space */
   .navbar-brand .brand-text {
     font-size: 1rem;
   }
 
-  /* Cards: minimal padding */
   .app-card {
     padding: 0.85rem;
   }
 
-  /* Buttons: always full-width */
   .btn:not(.btn-sm):not(.navbar-toggler):not(.chatbot-send):not(.chatbot-icon-btn):not(.lang-toggle-btn) {
     width: 100%;
   }
 
-  /* Modal: minimal margin */
   .modal-dialog {
     margin: 0.25rem;
   }
 }
 
-/* ============ LANDSCAPE PHONE (height ≤ 500px) ============ */
 @media (max-width: 991.98px) and (max-height: 500px) and (orientation: landscape) {
-  /* Chatbot: use most of the landscape viewport */
+
   .chatbot-panel {
     height: 100vh;
     max-height: 100vh;

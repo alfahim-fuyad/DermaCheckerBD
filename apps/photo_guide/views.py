@@ -1,4 +1,3 @@
-"""Photo guide views."""
 from __future__ import annotations
 
 import base64
@@ -19,7 +18,6 @@ logger = logging.getLogger(__name__)
 
 ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp"}
 MAX_BYTES = 10 * 1024 * 1024
-
 
 def _pil_to_data_url(
     pil_image: PILImage.Image,
@@ -80,7 +78,6 @@ def _pil_to_data_url(
     b64 = base64.b64encode(image_bytes).decode("ascii")
     return f"data:image/jpeg;base64,{b64}"
 
-
 @require_http_methods(["GET", "POST"])
 def quality_check_view(request):
     """Standalone image-quality checker with optional enhancement preview.
@@ -107,7 +104,6 @@ def quality_check_view(request):
     if request.method == "POST" and "image" in request.FILES:
         uploaded = request.FILES["image"]
         # Browsers normally send a basename, but normalize both POSIX and
-        # Windows separators before using the name in template/JS handoff.
         uploaded_name = Path(uploaded.name.replace("\\", "/")).name
 
         image_name = (
@@ -129,12 +125,13 @@ def quality_check_view(request):
             if not wrong.is_valid_image or not pil_image:
                 # Surface wrong_input.warning even when the image is
                 # technically readable but doesn't look like skin
-                # (looks_like_skin=False). Previously dropped silently.
                 error = wrong.warning
 
             else:
                 try:
-                    report = ImageQualityService.assess_pil(pil_image)
+                    report = ImageQualityService.assess_pil(
+                        pil_image, skin_ratio=wrong.skin_ratio
+                    )
                     image_data_url = _pil_to_data_url(pil_image)
 
                     # Preserve the exact uploaded file for prediction when no
@@ -146,7 +143,6 @@ def quality_check_view(request):
                         f"{base64.b64encode(image_bytes).decode('ascii')}"
                     )
 
-                    # Apply mild enhancement only when needed; show side-by-side
                     enhanced_pil, enhancement_report = (
                         ImageEnhancementService.enhance_if_needed(pil_image)
                     )
@@ -157,7 +153,6 @@ def quality_check_view(request):
 
                         # Keep automatic enhancement as the default prediction
                         # image when the user does not customize it.
-                        # The customizer can use the same full-resolution source.
                         prediction_data_url = _pil_to_data_url(
                             prediction_image,
                             max_dim=None,

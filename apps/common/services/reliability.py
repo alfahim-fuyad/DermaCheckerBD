@@ -1,24 +1,3 @@
-"""
-ReliabilityService: AI Reliability Check.
-
-For each uploaded image, we generate several mildly modified variants
-(slightly brighter, slightly darker, slightly higher contrast, slightly rotated),
-run the prediction on each, and report:
-- the original prediction
-- the predictions on the variants
-- the agreement percentage (fraction of variants whose top-class matches the original)
-- a stability flag (agreement < threshold => unstable)
-
-IMPORTANT — what this is NOT:
-- It is NOT a calibrated probability of correctness. A 100% agreement score
-  does not mean the prediction is right.
-- It is NOT an uncertainty score in the Bayesian sense.
-- The transforms are deliberately mild so the medical content is preserved.
-  We do NOT apply changes that would meaningfully alter the lesion appearance
-  (no strong rotations, no colour-jitter that mimics other skin tones, etc.).
-
-The transforms are configurable via settings.RELIABILITY_TRANSFORMS.
-"""
 from __future__ import annotations
 
 import io
@@ -35,7 +14,6 @@ from .prediction import PredictionService, PredictionResult
 
 logger = logging.getLogger(__name__)
 
-
 @dataclass(frozen=True)
 class VariantResult:
     transform: str
@@ -49,7 +27,6 @@ class VariantResult:
             "prediction": self.prediction.as_dict(),
         }
 
-
 @dataclass(frozen=True)
 class ReliabilityReport:
     original: PredictionResult
@@ -58,7 +35,7 @@ class ReliabilityReport:
     stable: bool = False
     stability_threshold: float = 75.0
     flipped_classes: list = field(default_factory=list)
-    confidence_spread: float = 0.0  # max-min confidence across variants
+    confidence_spread: float = 0.0
 
     def as_dict(self) -> dict:
         return {
@@ -71,11 +48,9 @@ class ReliabilityReport:
             "confidence_spread": round(self.confidence_spread, 4),
         }
 
-
 class ReliabilityService:
-    STABILITY_THRESHOLD = 75.0  # variant agreement % must be at least this to be 'stable'
+    STABILITY_THRESHOLD = 75.0
 
-    # Mild transforms. Each returns a new PIL image.
     @staticmethod
     def _t_brightness_up(img: Image.Image) -> Image.Image:
         return ImageEnhance.Brightness(img).enhance(1.15)
@@ -160,8 +135,3 @@ class ReliabilityService:
             flipped_classes=flipped,
             confidence_spread=spread,
         )
-
-    @classmethod
-    def assess_bytes(cls, image_bytes: bytes) -> ReliabilityReport:
-        image = Image.open(io.BytesIO(image_bytes))
-        return cls.assess_pil(image)

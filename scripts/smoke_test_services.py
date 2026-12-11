@@ -1,10 +1,3 @@
-#!/usr/bin/env python3
-"""Generate a small test skin-like image and run a prediction through it
-using the mock backend, to verify the full pipeline works.
-
-Run from the project root:
-    DJANGO_SETTINGS_MODULE=dermacheckerbd.settings python scripts/smoke_test_services.py
-"""
 import io
 import os
 import sys
@@ -28,10 +21,8 @@ from apps.common.services.wrong_input import WrongInputService
 from apps.common.services.pdf_report import PdfReportService
 
 # Output directory — use the project's download/ folder if running inside
-# the Z.ai sandbox, otherwise write next to the script.
 OUT_DIR = Path("/home/z/my-project/download") if Path("/home/z/my-project/download").is_dir() else PROJECT_ROOT / "downloads"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
-
 
 def make_test_image():
     """Build a 300x300 RGB image that vaguely resembles skin (warm tones)."""
@@ -47,7 +38,6 @@ def make_test_image():
     edge = (dist > 55) & (dist < 65)
     arr[edge] = [180, 120, 90]
     return Image.fromarray(arr, mode="RGB")
-
 
 def main():
     img = make_test_image()
@@ -95,7 +85,5 @@ def main():
         f.write(pdf_bytes)
     print(f"\nPDF report saved: {pdf_path} ({len(pdf_bytes)} bytes)")
 
-
 if __name__ == "__main__":
     main()
-

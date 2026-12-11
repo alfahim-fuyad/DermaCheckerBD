@@ -1,38 +1,3 @@
-"""Multi-provider chatbot views.
-
-SECURITY + ACCESS CONTRACT:
-- POST /chatbot/message/  — Open to ALL users (anonymous and authenticated).
-    * Anonymous users ONLY ever receive the 7 predefined FAQs (see
-      ``apps.chatbot.faqs``). No AI provider is ever called for them.
-    * Authenticated users get the full AI-powered chatbot via the
-      multi-provider fallback cascade (Groq -> OpenRouter -> Gemini).
-    * The 7 FAQ button clicks (``faq_id`` payload field) are available
-      to ALL users — anonymous and authenticated — so the 7 Q&A support
-      works for everyone.
-- GET  /chatbot/history/   — Login required. Returns the persisted
-                              server-side conversation for the user.
-- POST /chatbot/clear/     — Login required. Clears the persisted
-                              conversation.
-- GET  /chatbot/providers/ — Login required. Returns provider health and
-                              cooldown state (no API keys exposed).
-- GET  /chatbot/usage/     — Staff only. Returns recent ChatUsageLog rows.
-
-PAYLOAD CONTRACT (unchanged from the previous single-provider version
-plus a new ``provider`` field for authenticated AI replies):
-- ``reply``    – the reply text (HTML allowlisted client-side).
-- ``offline``  – True when no provider is configured (informational).
-- ``scope``    – "public" | "private" | "staff".
-- ``authed``   – bool, mirrors request.user.is_authenticated.
-- ``faq_id``   – present only for FAQ replies, identifies which FAQ
-                 was answered. Empty string when the message was a
-                 free-text query that did not match any FAQ.
-- ``faqs``     – present only on the welcome / guidance response, the 7 FAQs
-                 so the frontend can render the quick-reply buttons without
-                 a second round trip.
-- ``provider`` – present for authenticated AI replies: which provider
-                 answered ("gemini" / "groq" / "openrouter" / "canned").
-                 Empty string for FAQ replies.
-"""
 import json
 import logging
 import queue
@@ -51,9 +16,9 @@ from django.views.decorators.http import require_GET, require_POST
 from django_ratelimit.decorators import ratelimit
 
 from apps.chatbot.faqs import (
-    FAQS, find_faq_id_by_text, get_faq_answer, list_faqs,
+    FAQ_IDS, find_faq_id_by_text, get_faq_answer, list_faqs,
 )
-from apps.chatbot.models import ChatConversation, ChatMessage, ChatUsageLog
+from apps.chatbot.models import ChatConversation, ChatUsageLog
 from apps.common.services.ai_providers import FallbackChatService
 from apps.common.services.gemini import GeminiService, GeminiMessage
 from apps.common.services.prediction import PredictionService
@@ -90,7 +55,6 @@ CHATBOT_ERRORS = {
     },
 }
 
-
 # --------------------------------------------------------------------------- #
 # Helpers
 # --------------------------------------------------------------------------- #
@@ -100,12 +64,10 @@ def _preferred_language(request, data=None):
         return requested
     return "bn" if request.COOKIES.get("derma_lang") == "bn" else "en"
 
-
 def _json_response(data, status=200):
     response = JsonResponse(data, status=status)
     response["Cache-Control"] = "no-store"
     return response
-
 
 def _account_dashboard_context(user):
     """Build a server-trusted dashboard and recent-history summary for one user."""
@@ -140,12 +102,15 @@ def _account_dashboard_context(user):
                 "date": record.created_at.strftime("%Y-%m-%d"),
                 "label": record.label or "Unlabeled",
                 "body_location": record.body_location or "Unspecified",
-                "photo_count": record.photos.count(),
+                "photo_count": record.photo_count,
             }
-            for record in LesionRecord.objects.filter(user=user).order_by("-created_at")[:5]
+            for record in (
+                LesionRecord.objects.filter(user=user)
+                .order_by("-created_at")
+                .annotate(photo_count=Count("photos"))[:5]
+            )
         ],
     }
-
 
 def _staff_dashboard_context():
     """Return aggregate-only site metrics; never fetch names or individual records."""
@@ -179,7 +144,6 @@ def _staff_dashboard_context():
         },
     }
 
-
 def _build_history(raw_history):
     """Bound and normalize browser-supplied conversation history.
 
@@ -203,7 +167,6 @@ def _build_history(raw_history):
         history.append(GeminiMessage(role=role, content=content[:600]))
     return history
 
-
 def _is_personal_data_request(text):
     message = re.sub(r"\s+", " ", text.lower())
     phrases = (
@@ -217,7 +180,6 @@ def _is_personal_data_request(text):
         "আমার অ্যাকাউন্ট", "আমার ইমেইল", "আমার ফোন",
     )
     return any(phrase in message for phrase in phrases)
-
 
 def _is_individual_record_request(text):
     message = re.sub(r"\s+", " ", text.lower())
@@ -247,7 +209,6 @@ def _is_individual_record_request(text):
         ))
     )
 
-
 def _is_staff_private_data_request(text):
     message = re.sub(r"\s+", " ", text.lower())
     phrases = (
@@ -263,7 +224,6 @@ def _is_staff_private_data_request(text):
     )
     return any(phrase in message for phrase in phrases) or _is_individual_record_request(text)
 
-
 def _is_staff_aggregate_request(text):
     message = text.lower()
     phrases = (
@@ -273,7 +233,6 @@ def _is_staff_aggregate_request(text):
         "প্রেডিকশন", "হিস্ট্রি", "কতটি", "মোট",
     )
     return any(phrase in message for phrase in phrases)
-
 
 def _has_staff_chat_access(user):
     """Doctors with the queue permission and Django staff users may see aggregates."""
@@ -285,18 +244,16 @@ def _has_staff_chat_access(user):
         )
     )
 
-
 def _faq_response(faq_id, language, *, authed_scope="public", authed=False):
     """Build the JSON response for a successful FAQ answer (any user)."""
     answer = get_faq_answer(faq_id, language=language)
     return _json_response({
         "reply": answer or CHATBOT_ERRORS[language]["unavailable"],
-        "offline": True,  # FAQ answers are always canned/offline by design
+        "offline": True,
         "scope": authed_scope,
         "authed": authed,
         "faq_id": faq_id,
     })
-
 
 def _anon_guidance_response(language):
     """Anonymous free-text that did not match a FAQ: explain the limit.
@@ -312,7 +269,6 @@ def _anon_guidance_response(language):
         "faq_id": "",
         "faqs": list_faqs(language),
     })
-
 
 # --------------------------------------------------------------------------- #
 # Instant greeting short-circuit (no AI provider call)
@@ -361,12 +317,10 @@ _GREETING_REPLIES = {
     },
 }
 
-
 def _normalize_greeting(text):
     """Lowercase, collapse whitespace, strip common trailing punctuation."""
     s = re.sub(r"\s+", " ", (text or "").lower()).strip()
     return s.strip(".,!?;:~\"'()[]{}-–—…।\u0964\u0965")
-
 
 def _match_greeting(text):
     """True when the entire message is a standalone greeting."""
@@ -379,12 +333,10 @@ def _match_greeting(text):
         or norm in _GREETING_TOKENS_MIXED
     )
 
-
 def _greeting_reply(language, authenticated):
     """One-line greeting reply for the given language and auth state."""
     key = "authed" if authenticated else "anon"
     return _GREETING_REPLIES[language][key]
-
 
 # --------------------------------------------------------------------------- #
 # Main chat endpoint
@@ -433,7 +385,7 @@ def message_view(request):
     raw_faq_id = data.get("faq_id")
     if isinstance(raw_faq_id, str) and raw_faq_id:
         faq_id = raw_faq_id.strip()[:32]
-        if faq_id in {item["id"] for item in FAQS}:
+        if faq_id in FAQ_IDS:
             if authenticated:
                 scope = "staff" if _has_staff_chat_access(request.user) else "private"
                 return _faq_response(faq_id, language, authed_scope=scope, authed=True)
@@ -564,7 +516,6 @@ def message_view(request):
         "provider": provider,
     })
 
-
 # --------------------------------------------------------------------------- #
 # Server-side conversation history (login required)
 # --------------------------------------------------------------------------- #
@@ -577,16 +528,21 @@ def history_view(request):
     except ChatConversation.DoesNotExist:
         return _json_response({"messages": [], "truncated": False})
     keep = int(getattr(settings, "CHATBOT_HISTORY_KEEP", 40))
-    qs = conversation.messages.order_by("created_at", "id")
-    messages = list(qs.values("role", "content", "provider", "model", "created_at"))
-    truncated = len(messages) > keep
-    for row in messages:
+    total = conversation.messages.count()
+    rows = list(
+        conversation.messages
+        .order_by("-created_at", "-id")
+        .values("role", "content", "provider", "model", "created_at")[:keep]
+    )
+    rows.reverse()
+    truncated = total > keep
+    for row in rows:
         row["created_at"] = row["created_at"].isoformat()
+    messages = rows
     return _json_response({
-        "messages": messages[-keep:],
+        "messages": messages,
         "truncated": truncated,
     })
-
 
 @require_POST
 @login_required
@@ -599,7 +555,6 @@ def clear_view(request):
     except ChatConversation.DoesNotExist:
         pass
     return _json_response({"cleared": True})
-
 
 # --------------------------------------------------------------------------- #
 # Provider health + usage views
@@ -618,7 +573,6 @@ def providers_view(request):
         "providers": providers,
         "any_configured": FallbackChatService.is_any_configured(),
     })
-
 
 @require_GET
 @login_required
@@ -656,7 +610,6 @@ def usage_view(request):
             "success_rate": round(ok / total, 3) if total else None,
         }
     return _json_response({"recent": rows, "summary": summary})
-
 
 # --------------------------------------------------------------------------- #
 # Staff-only diagnostic endpoint: live-test each provider
@@ -812,7 +765,6 @@ def diagnose_view(request):
     }
     return _json_response({"results": results, "summary": summary})
 
-
 # --------------------------------------------------------------------------- #
 # Real-time streaming endpoint (Server-Sent Events)
 # --------------------------------------------------------------------------- #
@@ -839,12 +791,10 @@ def diagnose_view(request):
 # token-by-token via ``GeminiProvider.stream_chat``; otherwise the cascade
 # (FallbackChatService) is used as a non-streaming fallback and its reply
 # is emitted as one ``delta``. If Gemini errors before the first chunk,
-# the cascade is tried so a failure/timeout cascades to the next provider.
 
 def _sse_event(payload):
     """Serialize a dict as a single Server-Sent Event ``data:`` line."""
     return "data: " + json.dumps(payload, ensure_ascii=False) + "\n\n"
-
 
 def _stream_gemini_with_timeout(
     system_prompt, history, user_message, language, max_output_tokens,
@@ -880,7 +830,7 @@ def _stream_gemini_with_timeout(
             ):
                 if chunk:
                     q.put(("delta", chunk))
-        except Exception as e:  # noqa: BLE001 - classified below
+        except Exception as e:
             from apps.common.services.ai_providers.base import (
                 ProviderError, ProviderUnavailableError,
             )
@@ -908,7 +858,6 @@ def _stream_gemini_with_timeout(
             yield ("done", None)
             return
         yield item
-
 
 @require_POST
 @ratelimit(key="ip", rate=settings.CHATBOT_RATE_LIMIT, block=True)
@@ -945,7 +894,7 @@ def message_stream_view(request):
     raw_faq_id = data.get("faq_id")
     if isinstance(raw_faq_id, str) and raw_faq_id:
         faq_id = raw_faq_id.strip()[:32]
-        if faq_id in {item["id"] for item in FAQS}:
+        if faq_id in FAQ_IDS:
             plan["reply"] = get_faq_answer(faq_id, language=language) or CHATBOT_ERRORS[language]["unavailable"]
             plan["faq_id"] = faq_id
             plan["offline"] = True
@@ -1074,7 +1023,6 @@ def message_stream_view(request):
         })
 
         if not gemini_ready:
-            # Non-streaming cascade fallback (Gemini on cooldown/unconfigured).
             try:
                 result = FallbackChatService.chat(
                     history=provider_history,
@@ -1143,18 +1091,16 @@ def message_stream_view(request):
                         error_message="",
                         latency_ms=latency_ms,
                     )
-                except Exception:  # pragma: no cover - persistence never breaks chat
+                except Exception:
                     logger.warning("Could not persist streamed turn", exc_info=True)
                 yield _sse_event({"type": "done", "provider": "gemini"})
                 return
             else:
-                # error / error_unavailable / error_provider
                 provider_error = payload
                 logger.warning(
                     "Gemini stream error (%s): %s", kind, str(payload)[:300]
                 )
                 if has_streamed_any:
-                    # Partial text already shown — surface the error and stop.
                     yield _sse_event({
                         "type": "error",
                         "message": CHATBOT_ERRORS[language]["unavailable"],
@@ -1163,11 +1109,10 @@ def message_stream_view(request):
                 break
 
         # Gemini errored BEFORE any chunk — cool it down and fall back to
-        # the non-streaming cascade so the user still gets an answer.
         if provider_error is not None:
             try:
                 CooldownTracker.set("gemini", "stream_error")
-            except Exception:  # pragma: no cover
+            except Exception:
                 pass
             try:
                 result = FallbackChatService.chat(
@@ -1179,7 +1124,7 @@ def message_stream_view(request):
                     is_staff=staff_scope,
                     user=user,
                 )
-            except Exception as e:  # noqa: BLE001
+            except Exception as e:
                 logger.warning("Stream cascade fallback failed: %s", e)
                 yield _sse_event({
                     "type": "error",
@@ -1193,7 +1138,6 @@ def message_stream_view(request):
     response = StreamingHttpResponse(
         event_stream(), content_type="text/event-stream",
     )
-    # Disable proxy/browser buffering so chunks flush immediately.
     response["Cache-Control"] = "no-cache"
     response["X-Accel-Buffering"] = "no"
     response["Connection"] = "keep-alive"

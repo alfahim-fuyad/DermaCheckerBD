@@ -1,21 +1,3 @@
-"""Tests for the chatbot optimizations: instant greetings + SSE streaming.
-
-These cover the additive changes only:
-- The greeting short-circuit returns a one-line canned reply WITHOUT
-  calling GeminiService.chat, for both anonymous and authenticated users.
-- The new ``/chatbot/message/stream/`` endpoint emits a valid SSE event
-  stream (start / delta / done) and preserves the access contract of the
-  existing JSON endpoint (anonymous → FAQ-only, staff → aggregate-only,
-  personal-data → sign-in redirect, staff-private → refusal).
-- The existing ``/chatbot/message/`` JSON contract is unchanged: greetings
-  now return a one-line reply there too, and free-text questions still
-  delegate to GeminiService.chat.
-
-The ML / image / reliability tests that fail in this sandbox fail
-identically on the original code (they depend on the prediction API and
-image pipeline, which are not mocked here) and are unrelated to these
-chatbot changes.
-"""
 import json
 
 from django.contrib.auth import get_user_model
@@ -23,7 +5,6 @@ from django.test import TestCase
 from unittest.mock import patch
 
 User = get_user_model()
-
 
 def _sse_events(response):
     """Parse a StreamingHttpResponse body into a list of SSE event dicts."""
@@ -47,7 +28,6 @@ def _sse_events(response):
         except json.JSONDecodeError:
             continue
     return events
-
 
 class GreetingShortCircuitTests(TestCase):
     """Standalone greetings get an instant canned reply, no provider call."""
@@ -127,7 +107,6 @@ class GreetingShortCircuitTests(TestCase):
         self.assertIn("Hi", body["reply"])
         chat.assert_not_called()
 
-
 class StreamingEndpointContractTests(TestCase):
     """``/chatbot/message/stream/`` mirrors the JSON endpoint's access logic."""
 
@@ -195,7 +174,6 @@ class StreamingEndpointContractTests(TestCase):
                 {"message": "What is melanoma?", "language": "en"}
             )
             # MUST consume the stream while the patches are still active —
-            # StreamingHttpResponse generators run lazily on iteration.
             events = _sse_events(response)
 
         self.assertEqual(response.status_code, 200)
@@ -301,7 +279,6 @@ class StreamingEndpointContractTests(TestCase):
         staff = User.objects.create_user(
             username="stream-staff", password="Pass!2024", is_staff=True
         )
-        # Ensure staff chat access (is_staff=True is sufficient).
         self.client.force_login(staff)
         response = self._stream(
             {"message": "Show me the username of every user", "language": "en"}

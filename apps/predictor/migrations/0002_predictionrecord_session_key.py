@@ -1,12 +1,4 @@
-"""Add session_key to PredictionRecord for anonymous (signed-out) records.
-
-This lets anonymous visitors see, delete, and re-open their own past
-predictions without an account, scoped to their Django session. Existing
-records have session_key='' (empty), which is treated as "no session" —
-they remain readable only via direct reference_id URL (link-only access).
-"""
 from django.db import migrations, models
-
 
 class Migration(migrations.Migration):
 

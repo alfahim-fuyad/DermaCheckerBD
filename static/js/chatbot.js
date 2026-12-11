@@ -1,14 +1,5 @@
-
-/* ============================================
-   DermaCheckerBD - Chatbot Frontend
-============================================ */
-
 (function () {
     'use strict';
-
-    /* -----------------------------------------
-       DOM Elements
-    ----------------------------------------- */
 
     var fabBtn = document.getElementById('chatbotToggle');
     var fab = document.getElementById('chatbotFab');
@@ -23,10 +14,6 @@
 
     if (!fabBtn || !panel || !form || !messages) return;
 
-    /* -----------------------------------------
-       Chatbot Configuration
-    ----------------------------------------- */
-
     var scope = panel.getAttribute('data-chat-scope') || 'public';
     var scopeType = panel.getAttribute('data-chat-role') || 'public';
 
@@ -35,9 +22,6 @@
     var messageUrl =
         panel.getAttribute('data-message-url') || '/chatbot/message/';
 
-    // Streaming endpoint (Server-Sent Events). Falls back to the JSON
-    // ``messageUrl`` when not set or when the browser cannot consume a
-    // streamed response.
     var streamUrl =
         panel.getAttribute('data-stream-url') || (messageUrl + 'stream/');
 
@@ -47,18 +31,11 @@
 
     var isSending = false;
 
-    // In-flight stream state. ``currentAbortController`` lets us cancel a
-    // stuck/interrupted stream (panel close, clear, or a second submit).
-    // ``streamingWrap`` is the bot bubble currently being filled in.
     var currentAbortController = null;
     var streamingWrap = null;
     var streamingAccumulated = '';
 
     var lastFocusedEl = null;
-
-    /* -----------------------------------------
-       Translation Helper
-    ----------------------------------------- */
 
     function translate(key, fallback) {
         if (window.DERMA && typeof window.DERMA.t === 'function') {
@@ -67,10 +44,6 @@
 
         return fallback;
     }
-
-    /* -----------------------------------------
-       Welcome Message
-    ----------------------------------------- */
 
     function welcomeMessage() {
 
@@ -94,10 +67,6 @@
 
         return translate(key, fallback);
     }
-
-    /* -----------------------------------------
-       Load Conversation History
-    ----------------------------------------- */
 
     try {
         var saved = sessionStorage.getItem(historyKey);
@@ -124,10 +93,6 @@
 
     }).slice(-20);
 
-    /* -----------------------------------------
-       Save History
-    ----------------------------------------- */
-
     function persist() {
 
         try {
@@ -140,10 +105,6 @@
             console.warn('Chat history could not be saved.');
         }
     }
-
-    /* -----------------------------------------
-       Escape HTML
-    ----------------------------------------- */
 
     function escapeHtml(value) {
 

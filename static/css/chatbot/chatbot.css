@@ -154,9 +154,6 @@
   30%           { transform: translateY(-4px); opacity: 1; }
 }
 
-/* Live blinking cursor shown while the assistant is streaming a reply.
-   Appended after the accumulated text in the streaming bubble and
-   removed when the "done" event arrives. */
 .chatbot-cursor {
   display: inline-block;
   width: 7px;
@@ -167,7 +164,7 @@
   border-radius: 1px;
   animation: chatbot-blink 1s steps(2, start) infinite;
 }
-.chatbot-streaming { /* bubble actively receiving deltas */ }
+.chatbot-streaming {  }
 @keyframes chatbot-blink {
   0%, 50%   { opacity: 1; }
   50.01%, 100% { opacity: 0; }

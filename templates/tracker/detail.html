@@ -33,7 +33,6 @@
       </div>
     {% endif %}
 
-    <!-- Add a photo -->
     <div class="app-card mb-4">
       <h3 class="h6"><i data-lucide="plus" style="width:16px;height:16px;"></i> <span data-i18n="trd.add_photo">Add a new photo</span></h3>
       <form method="post" enctype="multipart/form-data" action="{% url 'tracker:add_photo' record.lesion_id %}">

@@ -1,4 +1,3 @@
-"""Reliability app: standalone AI Reliability Check page + calibration dashboard."""
 from __future__ import annotations
 
 import base64
@@ -23,7 +22,6 @@ logger = logging.getLogger(__name__)
 ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp"}
 MAX_BYTES = 10 * 1024 * 1024
 
-
 def _pil_to_data_url(pil_image: PILImage.Image, max_dim: int = 480) -> str:
     """Inline data-URL preview — avoids persisting orphan preview files.
 
@@ -37,7 +35,6 @@ def _pil_to_data_url(pil_image: PILImage.Image, max_dim: int = 480) -> str:
     img.save(buf, format="JPEG", quality=82)
     b64 = base64.b64encode(buf.getvalue()).decode("ascii")
     return f"data:image/jpeg;base64,{b64}"
-
 
 @require_http_methods(["GET", "POST"])
 def check_view(request):
@@ -114,7 +111,6 @@ def check_view(request):
         "error": error,
         "image_data_url": image_data_url,
     })
-
 
 @require_http_methods(["GET"])
 def dashboard_view(request):

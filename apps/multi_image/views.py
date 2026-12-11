@@ -1,11 +1,8 @@
-"""Multi-image comparison views."""
 from __future__ import annotations
 
+import base64
 import io
 import logging
-from pathlib import Path
-
-from PIL import Image as PILImage
 
 from django.shortcuts import render
 from django.views.decorators.http import require_http_methods
@@ -21,12 +18,11 @@ ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp"}
 MAX_BYTES = 10 * 1024 * 1024
 MAX_IMAGES = 6
 
-
 @require_http_methods(["GET", "POST"])
 def compare_view(request):
     report = None
     error = None
-    preview_pairs = None  # list of (index, base64_image)
+    preview_pairs = None
 
     if request.method == "POST":
         files = request.FILES.getlist("images")
@@ -70,11 +66,10 @@ def compare_view(request):
                 if wrong.in_distribution is False:
                     error = f"{f.name}: {wrong.warning}"
                     break
-                images_with_ids.append((f.name, pil.convert("RGB")))
-                # Build a small base64 thumbnail for preview
+                rgb = pil.convert("RGB")
+                images_with_ids.append((f.name, rgb))
                 buf = io.BytesIO()
-                pil.convert("RGB").resize((160, 160)).save(buf, format="JPEG", quality=80)
-                import base64
+                rgb.resize((160, 160)).save(buf, format="JPEG", quality=80)
                 b64 = base64.b64encode(buf.getvalue()).decode("ascii")
                 previews.append((i, f"data:image/jpeg;base64,{b64}"))
             if not error and len(images_with_ids) >= 2:

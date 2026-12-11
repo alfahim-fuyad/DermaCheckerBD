@@ -15,7 +15,6 @@ from apps.common.services.prediction import (
     PredictionService,
 )
 
-
 @override_settings(
     AI_API_URL="https://prediction.example.test",
     AI_SKIN_API_URL="https://skin.example.test/v2/classify",
@@ -117,7 +116,6 @@ class SkinValidationApiTests(SimpleTestCase):
             with self.subTest(payload=payload):
                 with self.assertRaises(PredictionError):
                     _skin_class_from_response(payload)
-
 
 class SevenClassPredictionApiTests(SimpleTestCase):
     @staticmethod

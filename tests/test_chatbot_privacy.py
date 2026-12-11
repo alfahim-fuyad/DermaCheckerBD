@@ -1,20 +1,3 @@
-"""Tests for the new chatbot privacy + FAQ-only anonymous access contract.
-
-These tests cover the requirements added in this pass:
-
-1. Anonymous (logged-out) visitors can ONLY receive the 7 predefined FAQs.
-   The Gemini API is NEVER called for anonymous users, even when a key is
-   configured and even when the visitor types a free-text question that does
-   not match any FAQ.
-2. Authenticated users keep the full existing chatbot service: Gemini-powered
-   replies, their own dashboard summary, and aggregate staff totals.
-3. Strict privacy / IDOR prevention on chat history, prediction records,
-   PDF reports, lesion tracker records, and tracker PDFs.
-4. The chatbot template renders the FAQ quick-reply buttons for anonymous
-   visitors and hides them for authenticated users.
-5. The FAQ module exposes exactly 7 FAQs, each with stable ids, both
-   English and Bengali questions, and both English and Bengali answers.
-"""
 from __future__ import annotations
 
 import json
@@ -30,9 +13,7 @@ from apps.predictor.models import PredictionRecord
 from apps.tracker.models import LesionRecord
 from tests._helpers import make_skin_image, image_to_jpeg_bytes
 
-
 User = get_user_model()
-
 
 # --------------------------------------------------------------------------- #
 # FAQ module unit tests
@@ -101,7 +82,6 @@ class FaqModuleTests(TestCase):
         self.assertIsNone(find_faq_id_by_text("xyzzy qwerty", "en"))
         self.assertIsNone(find_faq_id_by_text("", "en"))
         self.assertIsNone(find_faq_id_by_text(None, "bn"))
-
 
 # --------------------------------------------------------------------------- #
 # Anonymous FAQ-only access + Gemini-call prevention
@@ -227,7 +207,6 @@ class AnonymousFaqOnlyTests(TestCase):
         self.assertEqual(body["reply"], FAQS_BY_ID["what_is"]["answer"]["en"])
         self.assertNotIn("Alice", body["reply"])
         self.mock_chat.assert_not_called()
-
 
 # --------------------------------------------------------------------------- #
 # Authenticated users keep the full Gemini-powered chatbot
@@ -375,7 +354,6 @@ class AuthenticatedChatbotTests(TestCase):
         self.assertIn("can't show", body["reply"].lower())
         chat.assert_not_called()
 
-
 # --------------------------------------------------------------------------- #
 # Chatbot template renders FAQ buttons for anonymous, hides them for authed
 # --------------------------------------------------------------------------- #
@@ -395,7 +373,6 @@ class ChatbotTemplateFaqTests(TestCase):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, 'id="chatbotFaqs"')
-
 
 # --------------------------------------------------------------------------- #
 # IDOR / cross-user data isolation across personal-data endpoints
@@ -489,7 +466,7 @@ class UserDataIsolationTests(TestCase):
     def test_anonymous_session_a_cannot_view_session_b_prediction(self):
         # Create a record under session A.
         c_a = Client()
-        c_a.get("/")  # establish session
+        c_a.get("/")
         record = PredictionRecord(
             user=None,
             session_key=c_a.session.session_key,
@@ -545,8 +522,6 @@ class UserDataIsolationTests(TestCase):
         response = self.client.get("/tracker/")
         self.assertIn(response.status_code, (302, 403))
 
-    # ----- chat history isolation: chatbot endpoint never leaks other users -----
-
     def test_chatbot_does_not_leak_other_user_data_via_history_field(self):
         """Even if a malicious user supplies another user's reference id in
         the conversation history, the chatbot must only summarize the
@@ -576,10 +551,8 @@ class UserDataIsolationTests(TestCase):
         self.assertNotIn("ISOOWNER005", str(context))
         self.assertNotIn("iso-owner", str(context))
 
-
 # --------------------------------------------------------------------------- #
 # Existing authenticated functionality regression checks
-# --------------------------------------------------------------------------- #
 @override_settings(ML_MODEL_BACKEND="mock")
 class AuthenticatedRegressionTests(TestCase):
     """The new FAQ-only path for anonymous users MUST NOT break the existing
@@ -613,7 +586,6 @@ class AuthenticatedRegressionTests(TestCase):
         self.assertIn(response.status_code, (302, 403))
 
     def test_upload_page_loads_for_anonymous(self):
-        # Upload is public; the result is scoped by session.
         response = self.client.get("/predict/")
         self.assertEqual(response.status_code, 200)
 
