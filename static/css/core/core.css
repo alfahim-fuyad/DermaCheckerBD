@@ -305,6 +305,7 @@
 .project-info-header {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.85rem;
   padding: 1.1rem 1.5rem;
   background: linear-gradient(135deg, var(--primary-soft) 0%, var(--secondary-soft) 100%);
@@ -327,6 +328,7 @@
   flex-direction: column;
   line-height: 1.25;
   min-width: 0;
+  flex: 1 1 auto;
 }
 .project-info-label {
   font-size: 0.72rem;
@@ -341,6 +343,31 @@
   font-weight: 800;
   color: var(--text);
   letter-spacing: -0.01em;
+}
+
+/* Project ID chip in the header */
+.project-info-id {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: 0 0 auto;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid var(--primary-soft);
+  color: var(--primary-dark);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 0.4rem 0.85rem;
+  border-radius: 999px;
+  box-shadow: var(--shadow-sm);
+  backdrop-filter: blur(2px);
+}
+.project-info-id svg { color: var(--primary); flex: 0 0 auto; }
+.project-info-id strong {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: 0.01em;
 }
 
 .project-info-grid {
@@ -438,18 +465,40 @@
 .project-info-email {
   display: inline-flex;
   align-items: center;
+  gap: 0.4rem;
   font-family: var(--font-mono);
   font-size: 1rem;
   font-weight: 600;
   color: var(--primary-dark);
   text-decoration: none;
   word-break: break-all;
-  transition: color var(--transition);
+  padding: 0.15rem 0.55rem 0.15rem 0.55rem;
+  margin-left: -0.55rem;
+  border-radius: 0.4rem;
+  border-bottom: 1.5px solid transparent;
+  transition: color var(--transition), border-color var(--transition), background var(--transition);
+}
+.project-info-email-icon {
+  opacity: 0.55;
+  flex: 0 0 auto;
+  transition: opacity var(--transition), transform var(--transition);
 }
 .project-info-email:hover,
 .project-info-email:focus {
   color: var(--primary);
-  text-decoration: underline;
+  background: var(--primary-soft);
+  border-bottom-color: var(--primary);
+  text-decoration: none;
+  outline: none;
+}
+.project-info-email:hover .project-info-email-icon,
+.project-info-email:focus .project-info-email-icon {
+  opacity: 1;
+  transform: translate(1px, -1px);
+}
+.project-info-email:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 @media (max-width: 575.98px) {

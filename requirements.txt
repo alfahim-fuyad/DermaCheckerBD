@@ -31,6 +31,9 @@ django-ratelimit>=4.1
 # Google Sign-In (OAuth 2.0 social login; password auth stays on Django)
 django-allauth>=65.0,<66
 
+# JWT token signing/verification (auth tokens, API auth)
+PyJWT>=2.8,<3
+
 # HTTP client (for FastAPI integration; ML_MODEL_BACKEND=api)
 requests>=2.31
 
