@@ -230,3 +230,56 @@
 }
 .how-step-title { font-size: 1.15rem; font-weight: 700; margin-bottom: 0.5rem; }
 .how-step-desc  { color: var(--text-muted); font-size: 0.95rem; }
+
+/* ------------------------------------------------------------------ */
+/* Privacy page: at-a-glance list and backend-privacy note            */
+/* ------------------------------------------------------------------ */
+.privacy-glance li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.45rem 0;
+  color: var(--text);
+  font-size: 0.95rem;
+}
+.privacy-glance li svg {
+  width: 18px;
+  height: 18px;
+  color: var(--primary);
+  flex: 0 0 auto;
+  margin-top: 0.1rem;
+}
+.privacy-infra-note {
+  background: linear-gradient(135deg, #f0fdfa 0%, #eff6ff 100%);
+  border: 1px solid var(--primary-soft);
+  border-left: 4px solid var(--primary);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.25rem;
+  font-size: 0.9rem;
+  color: var(--text);
+  margin: 1rem 0 1.25rem;
+}
+.privacy-infra-note strong { color: var(--primary-dark); }
+
+/* ------------------------------------------------------------------ */
+/* About page: CTA row, limitations list and privacy card             */
+/* ------------------------------------------------------------------ */
+.about-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.about-limitations {
+  padding-left: 1.2rem;
+}
+.about-limitations li {
+  margin-bottom: 0.45rem;
+  color: var(--text);
+  font-size: 0.95rem;
+}
+.about-limitations li::marker {
+  color: var(--primary);
+}
+.about-privacy-card {
+  border-left: 4px solid var(--primary);
+}

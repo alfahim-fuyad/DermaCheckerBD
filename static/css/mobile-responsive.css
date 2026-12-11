@@ -41,6 +41,19 @@
     margin-top: 0.5rem;
   }
 
+  /* Sign out: match the EN/বাংলা toggle buttons (.lang-toggle-btn) so both
+     rows share the same height, padding, font size and corner radius.
+     Red outline/text from .app-btn-outline-danger are preserved. */
+  .navbar-nav .app-btn-outline-danger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 1.9rem;
+    padding: 0.25rem 0.55rem;
+    font-size: 0.75rem;
+    border-radius: var(--bs-btn-border-radius, 0.25rem);
+  }
+
   /* Containers: remove negative margins that cause horizontal scroll */
   .container-xl,
   .container-fluid {

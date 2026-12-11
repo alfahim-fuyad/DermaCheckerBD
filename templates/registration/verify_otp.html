@@ -13,13 +13,35 @@
     <span data-i18n="pw.verify_expiry">It expires in 5 minutes and can be used only once.</span>
   </p>
 
-  <form method="post" autocomplete="off">
+  <form method="post" autocomplete="off" id="otp-form">
     {% csrf_token %}
-    <label class="form-label" for="{{ form.code.id_for_label }}" data-i18n="pw.verify_code_label">6-digit code</label>
-    {{ form.code }}
-    {% for error in form.non_field_errors %}<div class="text-danger small mt-2" data-i18n-server>{{ error }}</div>{% endfor %}
-    {% for error in form.code.errors %}<div class="text-danger small mt-2" data-i18n-server>{{ error }}</div>{% endfor %}
-    <p class="helptext mt-1 text-center" id="otp-help" data-i18n="pw.verify_help">Didn't get it? Use the resend button below.</p>
+    <label class="form-label d-block text-center" for="id_code" data-i18n="pw.verify_code_label">6-digit code</label>
+
+    <!-- Six separate code boxes. Box 1 carries the field name so the form
+         still submits correctly without JavaScript (the whole code can be
+         typed there); with JS each box holds one digit and they are synced
+         into box 1 on submit. -->
+    <div class="otp-group" id="otp-group" role="group" aria-label="6-digit verification code"
+         {% if form.code.errors or form.non_field_errors %}data-otp-error="true"{% endif %}>
+      <input type="text" class="otp-box" name="code" id="id_code" value="{{ form.code.value|default:'' }}"
+             maxlength="6" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code"
+             aria-label="Digit 1 of 6" data-otp-index="1" autofocus
+             {% if form.code.errors %}aria-invalid="true"{% endif %}>
+      <input type="text" class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]*" autocomplete="off"
+             aria-label="Digit 2 of 6" data-otp-index="2">
+      <input type="text" class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]*" autocomplete="off"
+             aria-label="Digit 3 of 6" data-otp-index="3">
+      <input type="text" class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]*" autocomplete="off"
+             aria-label="Digit 4 of 6" data-otp-index="4">
+      <input type="text" class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]*" autocomplete="off"
+             aria-label="Digit 5 of 6" data-otp-index="5">
+      <input type="text" class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]*" autocomplete="off"
+             aria-label="Digit 6 of 6" data-otp-index="6">
+    </div>
+
+    {% for error in form.non_field_errors %}<div class="text-danger small mt-2 text-center" data-i18n-server>{{ error }}</div>{% endfor %}
+    {% for error in form.code.errors %}<div class="text-danger small mt-2 text-center" data-i18n-server>{{ error }}</div>{% endfor %}
+    <p class="helptext mt-2 text-center" id="otp-help" data-i18n="pw.verify_help">Didn't get it? Use the resend button below.</p>
     <button type="submit" class="btn app-btn-primary w-100 mt-3" data-i18n="pw.verify_confirm">Verify code</button>
   </form>
 
@@ -42,6 +64,129 @@
 {% endblock %}
 
 {% block extra_scripts %}
+  <script>
+    // Six separate OTP boxes: auto-advance, backspace navigation, full-code
+    // paste support and digit-only entry. The real code lives in box 1
+    // (name="code") and is assembled from all six boxes right before the
+    // form is submitted. Without JavaScript, the code can be typed directly
+    // into box 1 — the server-side validation is unchanged.
+    document.addEventListener('DOMContentLoaded', function () {
+      var group = document.getElementById('otp-group');
+      var form = document.getElementById('otp-form');
+      if (!group || !form) return;
+      var boxes = Array.prototype.slice.call(group.querySelectorAll('.otp-box'));
+      var codeBox = boxes[0];
+      var hasError = group.getAttribute('data-otp-error') === 'true';
+
+      function digitsOnly(value) {
+        return (value || '').replace(/\D+/g, '');
+      }
+
+      function syncClasses() {
+        boxes.forEach(function (box) {
+          box.classList.toggle('filled', box.value.length > 0);
+        });
+      }
+
+      // Re-distribute the current code (e.g. after a failed attempt the
+      // server re-renders the page with the submitted value in box 1).
+      function distribute() {
+        var chars = digitsOnly(codeBox.value).split('');
+        boxes.forEach(function (box, idx) {
+          box.value = chars[idx] || '';
+        });
+        syncClasses();
+        var nextEmpty = boxes.findIndex(function (b) { return !b.value; });
+        var focusIndex = nextEmpty === -1 ? boxes.length - 1 : nextEmpty;
+        boxes[focusIndex].focus();
+        boxes[focusIndex].select();
+      }
+
+      // Initial paint: split any server-provided value across the boxes.
+      if (digitsOnly(codeBox.value).length > 1) {
+        distribute();
+      } else {
+        syncClasses();
+        if (!codeBox.value && !hasError) {
+          codeBox.focus();
+        }
+      }
+
+      if (hasError) {
+        boxes.forEach(function (box) { box.classList.add('is-invalid'); });
+      }
+
+      boxes.forEach(function (box, index) {
+        box.addEventListener('input', function () {
+          box.classList.remove('is-invalid');
+          var value = digitsOnly(box.value);
+          if (value.length > 1) {
+            // Multiple characters at once (paste or fast typing on mobile):
+            // fill this box and the following ones.
+            var chars = value.split('');
+            for (var i = index; i < boxes.length && (i - index) < chars.length; i++) {
+              boxes[i].value = chars[i - index];
+            }
+            boxes.forEach(function (b) { b.classList.remove('is-invalid'); });
+            var last = Math.min(index + chars.length, boxes.length) - 1;
+            boxes[Math.max(last, 0)].focus();
+            boxes[Math.max(last, 0)].select();
+          } else {
+            box.value = value;
+            if (value && index < boxes.length - 1) {
+              boxes[index + 1].focus();
+              boxes[index + 1].select();
+            }
+          }
+          syncClasses();
+        });
+
+        box.addEventListener('keydown', function (event) {
+          if (event.key === 'Backspace' && !box.value && index > 0) {
+            boxes[index - 1].value = '';
+            boxes[index - 1].focus();
+            boxes[index - 1].classList.remove('is-invalid');
+            syncClasses();
+            event.preventDefault();
+          } else if (event.key === 'ArrowLeft' && index > 0) {
+            boxes[index - 1].focus();
+            boxes[index - 1].select();
+            event.preventDefault();
+          } else if (event.key === 'ArrowRight' && index < boxes.length - 1) {
+            boxes[index + 1].focus();
+            boxes[index + 1].select();
+            event.preventDefault();
+          } else if (event.key === 'Enter') {
+            assembleCode();
+            form.requestSubmit ? form.requestSubmit() : form.submit();
+          }
+        });
+
+        box.addEventListener('paste', function (event) {
+          var pasted = (event.clipboardData || window.clipboardData).getData('text');
+          var value = digitsOnly(pasted);
+          if (!value) return;
+          event.preventDefault();
+          var chars = value.split('');
+          for (var i = index; i < boxes.length && (i - index) < chars.length; i++) {
+            boxes[i].value = chars[i - index];
+          }
+          boxes.forEach(function (b) { b.classList.remove('is-invalid'); });
+          syncClasses();
+          var last = Math.min(index + chars.length, boxes.length) - 1;
+          boxes[Math.max(last, 0)].focus();
+        });
+      });
+
+      // Join all boxes into box 1 (the named field) on submit.
+      function assembleCode() {
+        var joined = boxes.map(function (b) { return digitsOnly(b.value); }).join('');
+        codeBox.value = joined.slice(0, 6);
+      }
+      form.addEventListener('submit', assembleCode);
+    });
+  </script>
+
   <script>
     // Resend-button cooldown: purely cosmetic (the server enforces the real
     // 60-second cooldown and re-renders this page with an updated value).

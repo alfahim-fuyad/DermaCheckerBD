@@ -125,3 +125,252 @@
   text-align: center;
   padding: 0.55rem 0.4rem;
 }
+
+/* ------------------------------------------------------------------ */
+/* OTP verification: six separate, professional code boxes            */
+/* ------------------------------------------------------------------ */
+.otp-group {
+  display: flex;
+  justify-content: center;
+  gap: 0.65rem;
+  margin: 0.25rem auto 0.5rem;
+}
+.otp-box {
+  width: 3.05rem;
+  height: 3.7rem;
+  padding: 0;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--text);
+  background: var(--bg-card);
+  border: 1.5px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  caret-color: var(--primary);
+  transition: border-color var(--transition), box-shadow var(--transition),
+    background var(--transition), transform var(--transition);
+}
+.otp-box:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px var(--primary-soft);
+  transform: translateY(-2px);
+}
+.otp-box.filled {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary-soft) 45%, #ffffff);
+}
+.otp-box.is-invalid {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 3px var(--danger-soft);
+}
+.otp-box::-webkit-outer-spin-button,
+.otp-box::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+@media (max-width: 420px) {
+  .otp-group { gap: 0.45rem; }
+  .otp-box { width: 2.55rem; height: 3.2rem; font-size: 1.3rem; }
+}
+
+/* ------------------------------------------------------------------ */
+/* Profile page: hero card with avatar upload                         */
+/* ------------------------------------------------------------------ */
+.profile-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.75rem;
+  padding: 1.75rem;
+}
+.profile-hero-avatar-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  flex: 0 0 auto;
+}
+.avatar-wrap {
+  position: relative;
+  width: 124px;
+  height: 124px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: linear-gradient(135deg, var(--primary-soft), var(--secondary-soft));
+  border: 3px solid #ffffff;
+  box-shadow: var(--shadow-md), 0 0 0 1px var(--border);
+  cursor: pointer;
+  transition: transform var(--transition), box-shadow var(--transition),
+    border-color var(--transition);
+}
+.avatar-wrap:hover,
+.avatar-wrap:focus-visible {
+  transform: scale(1.03);
+  box-shadow: var(--shadow-lg), 0 0 0 1px var(--border-strong);
+  outline: none;
+}
+.avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.avatar-initials {
+  font-family: var(--font-heading);
+  font-size: 2.4rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--primary-dark);
+  user-select: none;
+}
+.avatar-edit-badge {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--primary);
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  box-shadow: var(--shadow-sm);
+}
+.avatar-edit-badge svg {
+  width: 15px;
+  height: 15px;
+}
+.avatar-wrap:hover .avatar-edit-badge,
+.avatar-wrap:focus-visible .avatar-edit-badge {
+  background: var(--primary-dark);
+}
+.avatar-wrap.avatar-previewing::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--primary);
+  pointer-events: none;
+}
+.avatar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+}
+.avatar-hint {
+  max-width: 12rem;
+  text-align: center;
+  line-height: 1.35;
+}
+.profile-hero-info {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+.profile-hero-name {
+  font-size: 1.7rem;
+  font-weight: 800;
+  line-height: var(--lh-tight);
+}
+.profile-username {
+  color: var(--primary-dark);
+  font-weight: 600;
+  font-size: 0.95rem;
+  margin-bottom: 0.5rem;
+}
+.profile-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+.profile-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: 0.82rem;
+  max-width: 100%;
+}
+.profile-chip svg {
+  width: 13px;
+  height: 13px;
+  color: var(--primary);
+  flex: 0 0 auto;
+}
+.profile-quick-stats {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+.profile-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+.profile-stat-value {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: var(--primary);
+  line-height: 1.1;
+}
+.profile-stat-label {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+.profile-stat-divider {
+  width: 1px;
+  height: 2.2rem;
+  background: var(--border);
+}
+.detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 1rem 1.5rem;
+  margin: 0;
+}
+.detail-tile {
+  padding: 0.7rem 0.9rem;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+.detail-tile dt {
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  margin-bottom: 0.15rem;
+}
+.detail-tile dd {
+  margin: 0;
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 575.98px) {
+  .profile-hero {
+    flex-direction: column;
+    text-align: center;
+  }
+  .profile-hero-info {
+    width: 100%;
+  }
+  .profile-meta,
+  .profile-quick-stats {
+    justify-content: center;
+  }
+}

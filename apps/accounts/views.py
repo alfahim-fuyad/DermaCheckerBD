@@ -8,7 +8,12 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.forms import SetPasswordForm, UserCreationForm
+from django.contrib.auth.forms import (
+    AuthenticationForm,
+    SetPasswordForm,
+    UserCreationForm,
+    UsernameField,
+)
 from django.core import signing
 from django.core.validators import RegexValidator
 from django.db.models import Count
@@ -18,6 +23,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods
 from django_ratelimit.decorators import ratelimit
+from PIL import Image
 
 from apps.common.services.prediction import PredictionService
 from apps.accounts import otp as otp_service
@@ -31,6 +37,102 @@ class SignupForm(UserCreationForm):
 
     class Meta(UserCreationForm.Meta):
         fields = ("username",)
+
+
+class EmailOrUsernameAuthenticationForm(AuthenticationForm):
+    """Login form whose first field accepts a username OR the account e-mail.
+
+    The credential lookup happens in EmailOrUsernameModelBackend
+    (apps/accounts/backends.py); this form only relabels the field and adds
+    Bootstrap styling. Everything else (password checks, inactive-user
+    rejection, staff-account confirmation) is Django's built-in behaviour.
+    """
+
+    username = UsernameField(
+        label="Username or email",
+        max_length=254,
+        widget=forms.TextInput(attrs={
+            "class": "form-control",
+            "autofocus": True,
+            "autocomplete": "username",
+            "placeholder": "your-username or you@example.com",
+            "data-i18n-ph": "auth.identifier_ph",
+        }),
+    )
+
+    error_messages = {
+        **AuthenticationForm.error_messages,
+        "invalid_login": (
+            "Please enter a correct username or email address and password. "
+            "Note that both fields may be case-sensitive."
+        ),
+    }
+
+    def __init__(self, request=None, *args, **kwargs):
+        super().__init__(request=request, *args, **kwargs)
+        password_field = self.fields["password"]
+        password_field.widget.attrs.setdefault("class", "form-control")
+        password_field.widget.attrs.setdefault("autocomplete", "current-password")
+        password_field.widget.attrs.setdefault("placeholder", "Your password")
+        password_field.widget.attrs.setdefault("data-i18n-ph", "auth.password_ph")
+
+
+class AvatarForm(forms.ModelForm):
+    """Upload or replace the account's profile photo (optional)."""
+
+    class Meta:
+        model = PatientProfile
+        fields = ("avatar",)
+
+    def clean_avatar(self):
+        """Validate type, size and dimensions of the uploaded profile photo."""
+        avatar = self.cleaned_data.get("avatar")
+        if not avatar:
+            return avatar
+        if avatar.size and avatar.size > settings.PROFILE_AVATAR_MAX_BYTES:
+            raise forms.ValidationError(
+                "That image is too large. Please upload a photo of 5 MB or "
+                "less."
+            )
+        try:
+            with Image.open(avatar) as image:
+                image.verify()  # rejects corrupt or non-image content
+        except Exception:
+            raise forms.ValidationError(
+                "That file doesn't look like a valid image. Please upload a "
+                "JPG, PNG or WebP photo."
+            )
+        avatar.seek(0)
+        try:
+            with Image.open(avatar) as image:
+                width, height = image.size
+        except Exception:
+            raise forms.ValidationError(
+                "The image could not be read. Please try another photo."
+            )
+        if width < 64 or height < 64:
+            raise forms.ValidationError(
+                "The image is too small. Please upload a photo of at least "
+                "64\u00d764 pixels."
+            )
+        if width > 4096 or height > 4096:
+            raise forms.ValidationError(
+                "The image is too large. Please upload a photo of at most "
+                "4096\u00d74096 pixels."
+            )
+        return avatar
+
+
+def _delete_stored_avatar(name):
+    """Best-effort delete of a stored avatar file (never blocks the flow)."""
+    if not name:
+        return
+    try:
+        PatientProfile._meta.get_field("avatar").storage.delete(name)
+    except Exception:
+        # A stale file on the storage backend must not break the profile
+        # page; it can be cleaned up by the operator later.
+        pass
 
 
 class ProfileForm(forms.ModelForm):
@@ -153,22 +255,64 @@ def signup_view(request):
 def profile_view(request):
     user = request.user
     patient_profile, _ = PatientProfile.objects.get_or_create(user=user)
+    avatar_form = AvatarForm(instance=patient_profile)
     if request.method == "POST":
-        form = ProfileForm(request.POST, instance=user)
-        details_form = PatientProfileForm(request.POST, instance=patient_profile)
-        if form.is_valid() and details_form.is_valid():
-            form.save()
-            details_form.save()
-            messages.success(request, "Your profile has been updated.")
+        if "save_avatar" in request.POST:
+            # Profile-photo upload/replace; the details forms stay unbound.
+            # NOTE: the previous file name must be read from the database
+            # before the bound form runs — a bound ModelForm assigns the
+            # uploaded file onto the instance during validation, which would
+            # otherwise clobber the old name (and lose the "avatars/" prefix).
+            previous_name = (
+                PatientProfile.objects.filter(pk=patient_profile.pk)
+                .values_list("avatar", flat=True)
+                .first()
+            )
+            avatar_form = AvatarForm(
+                request.POST, request.FILES, instance=patient_profile
+            )
+            if avatar_form.is_valid():
+                avatar_form.save()
+                if previous_name and previous_name != patient_profile.avatar.name:
+                    _delete_stored_avatar(previous_name)
+                messages.success(request, "Your profile photo has been updated.")
+                return redirect("account_profile")
+            form = ProfileForm(instance=user)
+            details_form = PatientProfileForm(instance=patient_profile)
+        elif "remove_avatar" in request.POST:
+            _delete_stored_avatar(patient_profile.avatar.name)
+            patient_profile.avatar = None
+            patient_profile.save(update_fields=["avatar"])
+            messages.success(request, "Your profile photo has been removed.")
             return redirect("account_profile")
+        else:
+            form = ProfileForm(request.POST, instance=user)
+            details_form = PatientProfileForm(request.POST, instance=patient_profile)
+            if form.is_valid() and details_form.is_valid():
+                form.save()
+                details_form.save()
+                messages.success(request, "Your profile has been updated.")
+                return redirect("account_profile")
     else:
         form = ProfileForm(instance=user)
         details_form = PatientProfileForm(instance=patient_profile)
+
+    display_name = " ".join(
+        part for part in (user.first_name, user.last_name) if part
+    ) or user.get_username()
+    initials = "".join(
+        word[:1] for word in display_name.split()[:2]
+    ).upper() or "U"
     ctx = {
         "user": user,
         "form": form,
         "patient_profile": patient_profile,
         "details_form": details_form,
+        "avatar_form": avatar_form,
+        "display_name": display_name,
+        "avatar_initials": initials,
+        "avatar_max_bytes": settings.PROFILE_AVATAR_MAX_BYTES,
+        "avatar_max_mb": settings.PROFILE_AVATAR_MAX_BYTES // (1024 * 1024),
         "predictions_count": PredictionRecord.objects.filter(user=user).count(),
         "tracked_lesions": LesionRecord.objects.filter(user=user).count(),
         "recent_predictions": PredictionRecord.objects.filter(user=user).order_by("-created_at")[:5],

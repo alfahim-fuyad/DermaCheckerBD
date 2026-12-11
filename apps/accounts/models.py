@@ -27,6 +27,15 @@ class PatientProfile(models.Model):
         validators=[MinValueValidator(0), MaxValueValidator(130)],
     )
     location = models.CharField(max_length=255, blank=True)
+    # Optional profile photo shown on the profile page (uploaded via the
+    # avatar form in apps/accounts/views.py). Storage follows the project's
+    # STORAGES["default"] backend (local disk in dev, Cloudinary in prod).
+    avatar = models.ImageField(
+        upload_to="avatars/",
+        blank=True,
+        null=True,
+        help_text="Optional profile photo (JPG, PNG or WebP).",
+    )
 
     def __str__(self):
         return f"Patient profile for {self.user.get_username()}"

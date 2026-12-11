@@ -11,6 +11,19 @@
     <p class="lead text-muted" data-i18n="about.lead">
       An experimental web app for reviewing skin-lesion photos and organizing follow-up observations. It is not a clinical tool.
     </p>
+
+    <div class="about-cta-row mt-3 mb-2">
+      <a href="{% url 'predictor:upload' %}" class="btn app-btn-primary">
+        <i data-lucide="scan-search" style="width:16px;height:16px;"></i> <span data-i18n="about.cta_scan">Start a scan</span>
+      </a>
+      <a href="{% url 'core:how_it_works' %}" class="btn app-btn-outline">
+        <i data-lucide="compass" style="width:16px;height:16px;"></i> <span data-i18n="about.cta_how">How it works</span>
+      </a>
+      <a href="{% url 'core:privacy' %}" class="btn app-btn-outline">
+        <i data-lucide="shield-check" style="width:16px;height:16px;"></i> <span data-i18n="about.cta_privacy">Privacy policy</span>
+      </a>
+    </div>
+
     <hr class="my-4">
 
     <h2 data-i18n="about.goals">What the project is for</h2>
@@ -20,16 +33,59 @@
       the results and their limitations easier to understand, not to provide a
       diagnosis.
     </p>
+    <p data-i18n="about.goals_body2">
+      Accessible skin-health information is still hard to reach in many parts of
+      Bangladesh. As a university capstone project, DermaCheckerBD explores how a
+      simple, free web app can help people organise what they see, take better
+      photos, and prepare for a dermatologist visit — while being honest that a
+      machine-learning result is never a diagnosis.
+    </p>
 
     <h2 class="mt-4" data-i18n="about.offerings">What the app offers</h2>
-    <ul>
-      <li data-i18n="about.offer_photo">Photo guidance with suggestions when an image is blurry, poorly lit, or difficult to frame.</li>
-      <li data-i18n="about.offer_result">An experimental predicted category and confidence score, shown with clear limitations.</li>
-      <li data-i18n="about.offer_compare">Optional comparisons across small photo changes or multiple images; differences are not proof of disease or correctness.</li>
-      <li data-i18n="about.offer_tracker">A private follow-up timeline where signed-in users can organize photos and dates.</li>
-      <li data-i18n="about.offer_doctor_panel">The Doctor Panel lets authorized doctors and administrators review cases, update status, and generate serial reports.</li>
-      <li data-i18n="about.offer_assistant">An assistant that explains terms and app limitations, but does not diagnose or prescribe treatment.</li>
-    </ul>
+    <div class="row g-3 mt-1">
+      <div class="col-md-6">
+        <div class="app-card-feature h-100">
+          <div class="feature-icon"><i data-lucide="camera"></i></div>
+          <h3 class="feature-title" data-i18n="about.offer_photo_title">Photo guidance</h3>
+          <p class="feature-desc" data-i18n="about.offer_photo">Suggestions when an image is blurry, poorly lit, or difficult to frame.</p>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="app-card-feature h-100">
+          <div class="feature-icon"><i data-lucide="scan-search"></i></div>
+          <h3 class="feature-title" data-i18n="about.offer_result_title">Experimental analysis</h3>
+          <p class="feature-desc" data-i18n="about.offer_result">A predicted category and confidence score, shown with clear limitations.</p>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="app-card-feature h-100">
+          <div class="feature-icon"><i data-lucide="layers"></i></div>
+          <h3 class="feature-title" data-i18n="about.offer_compare_title">Image comparison</h3>
+          <p class="feature-desc" data-i18n="about.offer_compare">Compare small photo changes or multiple images; differences are not proof of disease or correctness.</p>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="app-card-feature h-100">
+          <div class="feature-icon"><i data-lucide="calendar-clock"></i></div>
+          <h3 class="feature-title" data-i18n="about.offer_tracker_title">Follow-up tracker</h3>
+          <p class="feature-desc" data-i18n="about.offer_tracker">A private timeline where signed-in users can organize photos and dates.</p>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="app-card-feature h-100">
+          <div class="feature-icon"><i data-lucide="stethoscope"></i></div>
+          <h3 class="feature-title" data-i18n="about.offer_doctor_panel_title">Doctor Panel</h3>
+          <p class="feature-desc" data-i18n="about.offer_doctor_panel">Authorized doctors and administrators review cases, update status, and generate serial reports.</p>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="app-card-feature h-100">
+          <div class="feature-icon"><i data-lucide="message-circle"></i></div>
+          <h3 class="feature-title" data-i18n="about.offer_assistant_title">Assistant</h3>
+          <p class="feature-desc" data-i18n="about.offer_assistant">Explains terms and app limitations, but does not diagnose or prescribe treatment.</p>
+        </div>
+      </div>
+    </div>
 
     <h2 class="mt-4" data-i18n="about.responsible">Responsible use</h2>
     <p data-i18n="about.responsible_body">
@@ -37,6 +93,12 @@
       confidence scores are unverified and may be wrong. Consistency across
       checks does not mean a result is medically correct.
     </p>
+    <ul class="about-limitations">
+      <li data-i18n="about.limit_validation">No clinical validation: results come from an experimental research model.</li>
+      <li data-i18n="about.limit_image">Photo quality strongly affects results — always follow the in-app photo guide.</li>
+      <li data-i18n="about.limit_diagnosis">A prediction, confidence score, or consistency check is never a diagnosis.</li>
+      <li data-i18n="about.limit_care">The app does not provide treatment advice or replace a dermatologist visit.</li>
+    </ul>
 
     <h2 class="mt-4" data-i18n="about.privacy">Privacy and access</h2>
     <p data-i18n="about.privacy_body">
@@ -44,11 +106,52 @@
       is limited to authorized doctors and administrators. Uploaded images are
       not sent to the on-page assistant.
     </p>
+    <div class="app-card about-privacy-card">
+      <div class="feature-icon mb-2"><i data-lucide="lock"></i></div>
+      <h3 class="h6 mb-2" data-i18n="about.privacy_card_title">Your data, your account</h3>
+      <p class="text-muted small mb-0" data-i18n="about.privacy_card_body">
+        Sign in with your username or your email — the same password field and
+        button work for both. Your profile photo, prediction history, and
+        tracker records stay private to your own account, and you can remove
+        your photo or records at any time. Backend infrastructure details are
+        deliberately kept private for security reasons.
+      </p>
+    </div>
 
     <div class="medical-disclaimer mt-4" data-i18n="about.disclaimer">
       <strong>Important:</strong> DermaCheckerBD does not provide medical
       diagnosis or replace professional care. If you are concerned about a skin
       lesion, consult a qualified dermatologist.
+    </div>
+
+    <h2 class="mt-4" data-i18n="about.project_info">Project information</h2>
+    <div class="app-card">
+      <div class="detail-grid">
+        <div class="detail-tile">
+          <dt data-i18n="about.info_name">Project</dt>
+          <dd>DermaCheckerBD</dd>
+        </div>
+        <div class="detail-tile">
+          <dt data-i18n="about.info_type">Type</dt>
+          <dd data-i18n="about.info_type_value">University Capstone Project</dd>
+        </div>
+        <div class="detail-tile">
+          <dt data-i18n="about.info_institution">Institution</dt>
+          <dd>East West University</dd>
+        </div>
+        <div class="detail-tile">
+          <dt data-i18n="about.info_session">Academic session</dt>
+          <dd>2026–2027</dd>
+        </div>
+        <div class="detail-tile">
+          <dt data-i18n="about.info_maintainer">Maintainer</dt>
+          <dd>Al Fahim Fuad</dd>
+        </div>
+        <div class="detail-tile">
+          <dt data-i18n="about.info_contact">Contact</dt>
+          <dd><a href="mailto:dermacheckerbd.support@gmail.com">dermacheckerbd.support@gmail.com</a></dd>
+        </div>
+      </div>
     </div>
   </div>
 </section>

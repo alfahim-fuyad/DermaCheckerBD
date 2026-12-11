@@ -189,10 +189,12 @@ LOGIN_REDIRECT_URL = "core:home"
 LOGOUT_REDIRECT_URL = "core:home"
 
 # --- Google Sign-In (django-allauth) ---
-# ModelBackend keeps the existing username/password login; allauth's backend
-# adds Google OAuth 2.0 on top of it (both remain active).
+# The first backend extends Django's ModelBackend and accepts the username
+# OR the registered e-mail address with the same password field (all
+# ModelBackend behaviour — password checks, permissions, is_active — is
+# unchanged). allauth's backend adds Google OAuth 2.0 on top (both active).
 AUTHENTICATION_BACKENDS = [
-    "django.contrib.auth.backends.ModelBackend",
+    "apps.accounts.backends.EmailOrUsernameModelBackend",
     "allauth.account.auth_backends.AuthenticationBackend",
 ]
 
@@ -328,6 +330,13 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+
+# --- Profile photo (avatar) uploads on the profile page ---
+# Maximum accepted profile-photo size (default 5 MB); validated in
+# apps/accounts/views.py (AvatarForm) in addition to Django's image checks.
+PROFILE_AVATAR_MAX_BYTES = int(
+    os.environ.get("PROFILE_AVATAR_MAX_BYTES", str(5 * 1024 * 1024))
+)
 STORAGES = {
     "default": {
         "BACKEND": DEFAULT_MEDIA_STORAGE,

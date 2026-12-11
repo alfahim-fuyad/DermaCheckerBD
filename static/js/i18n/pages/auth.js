@@ -21,12 +21,20 @@
     "auth.google_sign_in": "Google দিয়ে চালিয়ে যান",
     // auth.have_account
     "auth.have_account": "ইতিমধ্যে অ্যাকাউন্ট আছে?",
+    // auth.identifier_label
+    "auth.identifier_label": "ইউজারনেম বা ইমেইল",
+    // auth.identifier_ph
+    "auth.identifier_ph": "আপনার ইউজারনেম বা ইমেইল",
     // auth.new_account
     "auth.new_account": "নতুন অ্যাকাউন্ট",
     // auth.no_account
     "auth.no_account": "অ্যাকাউন্ট নেই?",
     // auth.or_email
     "auth.or_email": "অথবা ইমেইল দিয়ে চালিয়ে যান",
+    // auth.password_label
+    "auth.password_label": "পাসওয়ার্ড",
+    // auth.password_ph
+    "auth.password_ph": "আপনার পাসওয়ার্ড",
     // auth.sign_in
     "auth.sign_in": "সাইন ইন",
     // auth.sign_in_sub

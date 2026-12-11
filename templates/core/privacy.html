@@ -18,6 +18,18 @@
             Last updated: December 2026. University capstone project, 2026–2027.
         </p>
 
+        <!-- At a glance -->
+        <div class="app-card mb-4">
+            <h2 class="h5 mb-3" data-i18n="priv.glance_title">At a glance</h2>
+            <ul class="list-unstyled mb-0 privacy-glance">
+                <li><i data-lucide="check-circle-2" aria-hidden="true"></i> <span data-i18n="priv.glance_collect">We only collect what the app needs to work.</span></li>
+                <li><i data-lucide="lock" aria-hidden="true"></i> <span data-i18n="priv.glance_private">Your records stay private to your own account.</span></li>
+                <li><i data-lucide="ban" aria-hidden="true"></i> <span data-i18n="priv.glance_not_sold">No ads and no selling of your data — ever.</span></li>
+                <li><i data-lucide="key-round" aria-hidden="true"></i> <span data-i18n="priv.glance_signin">Sign in with your username or your email, whichever you prefer.</span></li>
+                <li><i data-lucide="mail" aria-hidden="true"></i> <span data-i18n="priv.glance_contact">Questions about your data? Contact us anytime.</span></li>
+            </ul>
+        </div>
+
         <hr class="my-4">
 
         <h2 data-i18n="priv.medical_disclaimer">Medical Disclaimer</h2>
@@ -43,11 +55,26 @@
             </p>
         </div>
 
+        <h2 class="mt-4" data-i18n="priv.signin_title">Signing In and Your Account</h2>
+        <p data-i18n="priv.signin_body">
+            You can sign in with either your registered username or your
+            registered email address — both work with the same password field
+            and the same sign-in button. If you signed up with Google, the
+            Google Sign-In button continues to work exactly as before. Your
+            password is never stored in plain text: only a secure,
+            salted hash is kept, and no staff member can read it.
+        </p>
+
         <h2 class="mt-4" data-i18n="priv.data_collected">What Data We Collect</h2>
         <ul>
             <li data-i18n="priv.data_account">
                 <strong>Account information:</strong>
                 Username, optional name and email address, and securely hashed password.
+            </li>
+            <li data-i18n="priv.data_avatar">
+                <strong>Profile photo (optional):</strong>
+                A picture you choose to upload on your profile page, used only
+                to personalise your own account.
             </li>
             <li data-i18n="priv.data_images">
                 <strong>Uploaded images:</strong>
@@ -81,6 +108,7 @@
             <li data-i18n="priv.usage_account">To provide account access and application functionality.</li>
             <li data-i18n="priv.usage_images">To process uploaded images and display experimental results.</li>
             <li data-i18n="priv.usage_history">To save and display your prediction history, where supported.</li>
+            <li data-i18n="priv.usage_avatar">To show your chosen profile photo on your own account pages.</li>
             <li data-i18n="priv.usage_chatbot">To provide chatbot responses to your submitted questions.</li>
             <li data-i18n="priv.usage_errors">To monitor technical errors, prevent abuse, and improve application reliability.</li>
             <li data-i18n="priv.usage_research">To support the educational and research objectives of the capstone project.</li>
@@ -92,58 +120,83 @@
             relevant privacy and research rules.
         </p>
 
-        <h2 class="mt-4" data-i18n="priv.retention">Data Retention</h2>
+        <h2 class="mt-4" data-i18n="priv.retention">Data Retention &amp; Storage</h2>
         <p data-i18n="priv.retention_body">
-            Uploaded images and prediction records may be retained according to
-            the application's configured storage and retention policies.
-            Uploaded images may be kept for the lifetime of your account by
-            default if that behavior is enabled. The application operator may
-            configure an image retention period through the IMAGE_RETENTION_DAYS
-            setting, where implemented.
+            Uploaded images, prediction records, and profile photos are kept
+            while your account is active so that you can view your history.
+            Photos you upload for analysis may be retained for the lifetime of
+            your account by default. When you replace your profile photo, the
+            previous photo is removed from active storage.
         </p>
         <p data-i18n="priv.retention_delete">
             You can delete saved lesion-tracking records through the Follow-up
-            Tracker page if that feature is available. Deleting an individual
-            record may not automatically delete backups, technical logs, or
-            copies retained by third-party providers. You may contact the
-            project maintainer to request account deletion or ask questions
+            Tracker page if that feature is available, and you can remove your
+            profile photo at any time from the profile page. Deleting an
+            individual record may not automatically delete backups, technical
+            logs, or copies retained by third-party providers. You may contact
+            the project maintainer to request account deletion or ask questions
             about stored information.
         </p>
 
         <h2 class="mt-4" data-i18n="priv.third_party">Third-Party Services</h2>
         <p data-i18n="priv.third_party_intro">
-            DermaCheckerBD may rely on third-party services to operate. The data
-            processed by each service depends on the application's actual
-            configuration and the feature you use.
+            DermaCheckerBD relies on a small number of trusted service
+            categories to operate. The data processed by each category depends
+            on the feature you use.
         </p>
         <ul>
-            <li data-i18n="priv.third_gemini">
-                <strong>Google Gemini API:</strong>
-                Chatbot messages and relevant contextual information may be sent
-                to Google's API to generate responses. When a signed-in user asks
-                about their own dashboard or history, a limited summary of their
-                recent predictions or tracked lesions may be included. Authorized
-                staff questions may include anonymized, site-wide counts only.
-                Usernames, contact details, images, and individual patient records
-                are not included in staff context.
+            <li data-i18n="priv.third_hosting">
+                <strong>Cloud application hosting:</strong>
+                A managed hosting provider runs the web application and
+                processes requests made to the service.
             </li>
-            <li data-i18n="priv.third_neon">
-                <strong>Neon PostgreSQL:</strong>
-                May host the application's production database, including
-                account and application records.
+            <li data-i18n="priv.third_db">
+                <strong>Managed database:</strong>
+                A managed cloud database provider stores account and
+                application records in encrypted form.
             </li>
-            <li data-i18n="priv.third_render">
-                <strong>Render:</strong>
-                May host the web application and process requests made to the service.
+            <li data-i18n="priv.third_media">
+                <strong>Cloud media storage:</strong>
+                Uploaded images and profile photos are stored with a cloud
+                storage provider, under private access settings.
+            </li>
+            <li data-i18n="priv.third_ai">
+                <strong>AI chatbot service:</strong>
+                Chatbot messages and relevant contextual information may be
+                sent to an external AI service provider to generate responses.
+                When a signed-in user asks about their own dashboard or
+                history, a limited summary of their recent predictions or
+                tracked lesions may be included. Authorized staff questions
+                may include anonymized, site-wide counts only. Usernames,
+                contact details, images, and individual patient records are
+                not included in staff context.
+            </li>
+            <li data-i18n="priv.third_email">
+                <strong>Email delivery:</strong>
+                Transactional email — such as the 6-digit password-reset code —
+                is delivered through an email service to the address registered
+                on your account.
             </li>
             <li data-i18n="priv.third_cdn">
                 <strong>Content delivery networks:</strong>
                 Bootstrap CSS, Lucide icons, or other frontend resources may be
-                loaded from providers such as jsDelivr and unpkg. These providers
-                may receive standard connection metadata when your browser
-                requests their resources.
+                loaded from public CDN providers. These providers may receive
+                standard connection metadata when your browser requests their
+                resources.
             </li>
         </ul>
+        <div class="privacy-infra-note" data-i18n="priv.infra_note">
+            <p class="mb-0">
+                <strong>A note about our backend:</strong> for security
+                reasons, DermaCheckerBD deliberately keeps the details of its
+                backend infrastructure — provider names, server configuration,
+                API endpoints, and internal settings — private. This policy
+                describes the <em>categories</em> of services and the data they
+                process, which is what matters for your privacy. If you have a
+                specific question about where or how your information is
+                stored, please contact the project maintainer.
+            </p>
+        </div>
         <p data-i18n="priv.third_party_note">
             Third-party providers process data under their own applicable terms
             and privacy policies. Please review those policies when appropriate.
@@ -159,10 +212,11 @@
         <ul>
             <li data-i18n="priv.sec_https">HTTPS and secure-cookie settings in production.</li>
             <li data-i18n="priv.sec_csrf">CSRF protection for applicable forms and state-changing requests.</li>
-            <li data-i18n="priv.sec_file">File-type and file-size validation for image uploads.</li>
+            <li data-i18n="priv.sec_file">File-type and file-size validation for image uploads, including profile photos.</li>
             <li data-i18n="priv.sec_rate">Rate limiting on supported endpoints to help prevent abuse.</li>
             <li data-i18n="priv.sec_keys">API keys and secrets stored in environment variables rather than exposed in frontend code.</li>
             <li data-i18n="priv.sec_scoped">User-specific access restrictions intended to prevent users from accessing other users' private records.</li>
+            <li data-i18n="priv.sec_avatar">Profile photos are validated (type, size, dimensions) before they are accepted.</li>
         </ul>
         <p data-i18n="priv.security_note">
             No website, database, or internet transmission can be guaranteed to
@@ -178,6 +232,7 @@
         <ul>
             <li data-i18n="priv.rights_account">Create and manage your account.</li>
             <li data-i18n="priv.rights_history">View your own prediction history and saved records.</li>
+            <li data-i18n="priv.rights_avatar">Upload, change, or remove your profile photo.</li>
             <li data-i18n="priv.rights_tracking">Delete supported saved lesion-tracking records.</li>
             <li data-i18n="priv.rights_request">Request correction or deletion of account-related information.</li>
             <li data-i18n="priv.rights_questions">Ask questions about how your information is processed.</li>
