@@ -125,31 +125,68 @@
     </div>
 
     <h2 class="mt-4" data-i18n="about.project_info">Project information</h2>
-    <div class="app-card">
-      <div class="detail-grid">
-        <div class="detail-tile">
-          <dt data-i18n="about.info_name">Project</dt>
-          <dd>DermaCheckerBD</dd>
+    <div class="project-info-card app-card">
+      <div class="project-info-header">
+        <div class="project-info-badge">
+          <i data-lucide="folder-git-2" style="width:20px;height:20px;"></i>
         </div>
-        <div class="detail-tile">
-          <dt data-i18n="about.info_type">Type</dt>
-          <dd data-i18n="about.info_type_value">University Capstone Project</dd>
+        <div class="project-info-headtext">
+          <span class="project-info-label" data-i18n="about.info_name">Project</span>
+          <strong class="project-info-name">DermaCheckerBD</strong>
         </div>
-        <div class="detail-tile">
-          <dt data-i18n="about.info_institution">Institution</dt>
-          <dd>East West University</dd>
+      </div>
+
+      <div class="project-info-grid">
+        <div class="project-info-tile">
+          <div class="project-info-tile-icon">
+            <i data-lucide="bookmark" style="width:16px;height:16px;"></i>
+          </div>
+          <div class="project-info-tile-body">
+            <dt data-i18n="about.info_type">Type</dt>
+            <dd data-i18n="about.info_type_value">University Capstone Project</dd>
+          </div>
         </div>
-        <div class="detail-tile">
-          <dt data-i18n="about.info_session">Academic session</dt>
-          <dd>2026–2027</dd>
+        <div class="project-info-tile">
+          <div class="project-info-tile-icon">
+            <i data-lucide="building-2" style="width:16px;height:16px;"></i>
+          </div>
+          <div class="project-info-tile-body">
+            <dt data-i18n="about.info_institution">Institution</dt>
+            <dd>East West University</dd>
+          </div>
         </div>
-        <div class="detail-tile">
-          <dt data-i18n="about.info_maintainer">Maintainer</dt>
-          <dd>Al Fahim Fuad</dd>
+        <div class="project-info-tile">
+          <div class="project-info-tile-icon">
+            <i data-lucide="calendar-days" style="width:16px;height:16px;"></i>
+          </div>
+          <div class="project-info-tile-body">
+            <dt data-i18n="about.info_session">Academic session</dt>
+            <dd>2026–2027</dd>
+          </div>
         </div>
-        <div class="detail-tile">
-          <dt data-i18n="about.info_contact">Contact</dt>
-          <dd><a href="mailto:dermacheckerbd.support@gmail.com">dermacheckerbd.support@gmail.com</a></dd>
+        <div class="project-info-tile">
+          <div class="project-info-tile-icon">
+            <i data-lucide="user-cog" style="width:16px;height:16px;"></i>
+          </div>
+          <div class="project-info-tile-body">
+            <dt data-i18n="about.info_maintainer">Maintainer</dt>
+            <dd>Al Fahim Fuad</dd>
+          </div>
+        </div>
+      </div>
+
+      <div class="project-info-contact">
+        <div class="project-info-contact-icon" aria-hidden="true">
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-mail">
+            <rect x="2" y="4" width="20" height="16" rx="2"/>
+            <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>
+          </svg>
+        </div>
+        <div class="project-info-contact-body">
+          <span class="project-info-contact-label" data-i18n="about.info_contact">Contact</span>
+          <a class="project-info-email" href="mailto:dermacheckerbd.support@gmail.com">
+            dermacheckerbd.support@gmail.com
+          </a>
         </div>
       </div>
     </div>
