@@ -57,14 +57,12 @@
             <a class="nav-link app-nav-link" href="{% url 'doctors:panel' %}" data-i18n="nav.doctor_panel">Doctor Panel</a>
           </li>
           {% endif %}
-          <li class="nav-item nav-language-item">
+          <li class="nav-item nav-auth-actions">
             <div class="btn-group btn-group-sm" role="group" aria-label="Language" data-i18n-aria="nav.language">
               <button type="button" class="btn btn-outline-secondary btn-sm lang-toggle-btn" data-lang="en" aria-pressed="true">EN</button>
               <button type="button" class="btn btn-outline-secondary btn-sm lang-toggle-btn" data-lang="bn" aria-pressed="false">বাং</button>
             </div>
-          </li>
-          <li class="nav-item">
-            <form method="post" action="{% url 'logout' %}" class="d-inline">
+            <form method="post" action="{% url 'logout' %}" class="nav-signout-form">
               {% csrf_token %}
               <button type="submit" class="btn btn-outline-danger app-btn-outline-danger btn-sm" data-i18n="nav.sign_out">Sign out</button>
             </form>
@@ -73,15 +71,13 @@
           <li class="nav-item">
             <a class="nav-link app-nav-link" href="{% url 'login' %}" data-i18n="nav.sign_in">Sign In</a>
           </li>
-          <li class="nav-item nav-language-item">
+          <li class="nav-item nav-auth-actions">
             <div class="btn-group btn-group-sm" role="group" aria-label="Language" data-i18n-aria="nav.language">
               <button type="button" class="btn btn-outline-secondary btn-sm lang-toggle-btn" data-lang="en" aria-pressed="true">EN</button>
               <button type="button" class="btn btn-outline-secondary btn-sm lang-toggle-btn" data-lang="bn" aria-pressed="false">বাং</button>
             </div>
-          </li>
-          <li class="nav-item">
             <a class="btn app-btn-primary btn-sm px-3" href="{% url 'predictor:upload' %}">
-              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;margin-right:0.4rem;flex-shrink:0;" class="lucide lucide-scan-search">
+              <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:1em;height:1em;flex-shrink:0;" class="lucide lucide-scan-search">
                 <path d="M3 7V5a2 2 0 0 1 2-2h2"/>
                 <path d="M17 3h2a2 2 0 0 1 2 2v2"/>
                 <path d="M21 17v2a2 2 0 0 1-2 2h-2"/>

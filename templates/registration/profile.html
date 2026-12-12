@@ -8,67 +8,83 @@
   <div class="container-xl" style="max-width: 56rem;">
     <span class="app-badge mb-3"><i data-lucide="user" style="width:14px;height:14px;"></i> <span data-i18n="profile.eyebrow">Account</span></span>
 
+    <!-- ===== Hero: avatar + identity + stats ===== -->
     <div class="app-card profile-hero mb-4">
-      <div class="profile-hero-avatar-col">
-        <div class="avatar-wrap">
-          {% if patient_profile.avatar %}
-            <img src="{{ patient_profile.avatar.url }}" alt="Profile photo of {{ display_name }}" class="avatar-img">
-          {% else %}
-            <span class="avatar-initials" aria-hidden="true">{{ avatar_initials }}</span>
-          {% endif %}
+      <div class="profile-hero-band" aria-hidden="true"></div>
+      <div class="profile-hero-inner">
+        <div class="profile-hero-avatar-col">
+          <div class="avatar-wrap">
+            {% if patient_profile.avatar %}
+              <img src="{{ patient_profile.avatar.url }}" alt="Profile photo of {{ display_name }}" class="avatar-img">
+            {% else %}
+              <span class="avatar-initials" aria-hidden="true">{{ avatar_initials }}</span>
+            {% endif %}
+          </div>
         </div>
-      </div>
 
-      <div class="profile-hero-info">
-        <h1 class="profile-hero-name mb-1">{{ display_name }}</h1>
-        <p class="profile-username mb-2">@{{ user.username }}</p>
-        <div class="profile-meta">
-          {% if user.email %}
-            <span class="profile-chip"><i data-lucide="mail" aria-hidden="true"></i> {{ user.email }}</span>
-          {% endif %}
-          <span class="profile-chip"><i data-lucide="calendar-days" aria-hidden="true"></i> <span data-i18n="profile.member_since">Member since</span> {{ user.date_joined|date:"M Y" }}</span>
+        <div class="profile-hero-info">
+          <h1 class="profile-hero-name mb-1">{{ display_name }}</h1>
+          <p class="profile-username mb-2">@{{ user.username }}</p>
+          <div class="profile-meta">
+            {% if user.email %}
+              <span class="profile-chip"><i data-lucide="mail" aria-hidden="true"></i> {{ user.email }}</span>
+            {% endif %}
+            <span class="profile-chip"><i data-lucide="calendar-days" aria-hidden="true"></i> <span data-i18n="profile.member_since">Member since</span> {{ user.date_joined|date:"M Y" }}</span>
+          </div>
         </div>
-        <div class="profile-quick-stats mt-3">
+
+        <div class="profile-quick-stats">
           <div class="profile-stat">
             <span class="profile-stat-value">{{ predictions_count }}</span>
             <span class="profile-stat-label" data-i18n="profile.predictions">Predictions</span>
           </div>
           <div class="profile-stat-divider" aria-hidden="true"></div>
           <div class="profile-stat">
-            <span class="profile-stat-value">{{ tracked_lesions }}</span>
+            <span class="profile-stat-value profile-stat-value--accent">{{ tracked_lesions }}</span>
             <span class="profile-stat-label" data-i18n="profile.tracked_lesions">Tracked lesions</span>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Quick actions -->
-    <div class="row g-4 mb-2">
+    <!-- ===== Quick access ===== -->
+    <div class="row g-3 mb-4">
       <div class="col-md-6">
-        <div class="app-card app-card-feature h-100">
-          <div class="feature-icon mb-2"><i data-lucide="image"></i></div>
-          <h3 class="feature-title h5" data-i18n="profile.predictions">Predictions</h3>
-          <p class="feature-desc text-muted mb-2 small" data-i18n="profile.predictions_sub">Total saved predictions on your account.</p>
-          <div class="display-6 fw-bold" style="color: var(--primary);">{{ predictions_count }}</div>
-          <a href="{% url 'predictor:history' %}" class="btn app-btn-outline btn-sm mt-3" data-i18n="profile.view_history">View history</a>
-        </div>
+        <a href="{% url 'predictor:history' %}" class="profile-quick-card"
+           data-i18n-aria="profile.view_history">
+          <span class="profile-quick-icon"><i data-lucide="history" aria-hidden="true"></i></span>
+          <span class="profile-quick-body">
+            <span class="profile-quick-title" data-i18n="profile.predictions">Predictions</span>
+            <span class="profile-quick-desc" data-i18n="profile.predictions_sub">Total saved predictions on your account.</span>
+          </span>
+          <span class="profile-quick-end">
+            <span class="profile-quick-count">{{ predictions_count }}</span>
+            <i data-lucide="chevron-right" class="profile-quick-arrow" aria-hidden="true"></i>
+          </span>
+        </a>
       </div>
       <div class="col-md-6">
-        <div class="app-card app-card-feature h-100">
-          <div class="feature-icon mb-2"><i data-lucide="calendar-clock"></i></div>
-          <h3 class="feature-title h5" data-i18n="profile.tracked_lesions">Tracked lesions</h3>
-          <p class="feature-desc text-muted mb-2 small" data-i18n="profile.tracked_sub">Active lesion follow-up records.</p>
-          <div class="display-6 fw-bold" style="color: var(--accent);">{{ tracked_lesions }}</div>
-          <a href="{% url 'tracker:index' %}" class="btn app-btn-outline btn-sm mt-3" data-i18n="profile.open_tracker">Open tracker</a>
-        </div>
+        <a href="{% url 'tracker:index' %}" class="profile-quick-card"
+           data-i18n-aria="profile.open_tracker">
+          <span class="profile-quick-icon profile-quick-icon--accent"><i data-lucide="calendar-clock" aria-hidden="true"></i></span>
+          <span class="profile-quick-body">
+            <span class="profile-quick-title" data-i18n="profile.tracked_lesions">Tracked lesions</span>
+            <span class="profile-quick-desc" data-i18n="profile.tracked_sub">Active lesion follow-up records.</span>
+          </span>
+          <span class="profile-quick-end">
+            <span class="profile-quick-count profile-quick-count--accent">{{ tracked_lesions }}</span>
+            <i data-lucide="chevron-right" class="profile-quick-arrow" aria-hidden="true"></i>
+          </span>
+        </a>
       </div>
     </div>
 
-    <!-- Account details -->
+    <!-- ===== Account details ===== -->
     <div class="app-card mb-4">
-      <div class="d-flex justify-content-between align-items-center mb-3">
+      <div class="profile-section-head mb-3">
+        <span class="profile-section-icon"><i data-lucide="clipboard-list" aria-hidden="true"></i></span>
         <h2 class="h5 mb-0" data-i18n="profile.details">Profile details</h2>
-        <a class="btn app-btn-outline btn-sm" href="#edit-profile" data-i18n="profile.edit">Edit profile</a>
+        <a class="btn app-btn-outline btn-sm profile-edit-btn" href="#edit-profile" data-i18n="profile.edit">Edit profile</a>
       </div>
       <dl class="detail-grid mb-0">
         <div class="detail-tile">
@@ -106,9 +122,12 @@
       </dl>
     </div>
 
-    <!-- Edit form -->
+    <!-- ===== Edit form ===== -->
     <div class="app-card mb-4" id="edit-profile">
-      <h2 class="h5 mb-3" data-i18n="profile.edit_profile">Edit profile</h2>
+      <div class="profile-section-head mb-3">
+        <span class="profile-section-icon profile-section-icon--accent"><i data-lucide="pencil" aria-hidden="true"></i></span>
+        <h2 class="h5 mb-0" data-i18n="profile.edit_profile">Edit profile</h2>
+      </div>
       <form method="post">
         {% csrf_token %}
         <div class="row g-3">
@@ -143,25 +162,31 @@
             {% for error in details_form.location.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
           </div>
         </div>
-        <div class="d-flex justify-content-end mt-3">
-          <button type="submit" class="btn app-btn-primary" data-i18n="profile.save">Save changes</button>
+        <div class="d-flex justify-content-end mt-4">
+          <button type="submit" class="btn app-btn-primary profile-save-btn" data-i18n="profile.save">Save changes</button>
         </div>
       </form>
     </div>
 
+    <!-- ===== Recent predictions ===== -->
     {% if recent_predictions %}
-      <h3 class="mt-4 mb-3" data-i18n="profile.recent_predictions">Recent predictions</h3>
-      <div class="list-group">
-        {% for r in recent_predictions %}
-          <a href="{% url 'predictor:result' r.reference_id %}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center">
-            <div>
-              <div class="fw-semibold">{{ r.image_name|default:r.patient_name|default:"Patient image" }}</div>
-              <div class="small"><span data-i18n-class="{{ r.predicted_class }}">{{ r.predicted_class }} — {{ r.predicted_name }}</span></div>
-              <div class="small text-muted">{{ r.created_at|date:"Y-m-d H:i" }}</div>
-            </div>
-            <span class="badge bg-secondary rounded-pill">{{ r.confidence|floatformat:2 }}</span>
-          </a>
-        {% endfor %}
+      <div class="app-card">
+        <div class="profile-section-head mb-3">
+          <span class="profile-section-icon"><i data-lucide="history" aria-hidden="true"></i></span>
+          <h2 class="h5 mb-0" data-i18n="profile.recent_predictions">Recent predictions</h2>
+        </div>
+        <div class="profile-recent-list">
+          {% for r in recent_predictions %}
+            <a href="{% url 'predictor:result' r.reference_id %}" class="profile-recent-item">
+              <div class="profile-recent-info">
+                <div class="profile-recent-name">{{ r.image_name|default:r.patient_name|default:"Patient image" }}</div>
+                <div class="small text-muted"><span data-i18n-class="{{ r.predicted_class }}">{{ r.predicted_class }} — {{ r.predicted_name }}</span></div>
+                <div class="small text-muted">{{ r.created_at|date:"Y-m-d H:i" }}</div>
+              </div>
+              <span class="badge bg-secondary rounded-pill">{{ r.confidence|floatformat:2 }}</span>
+            </a>
+          {% endfor %}
+        </div>
       </div>
     {% endif %}
   </div>
@@ -171,4 +196,3 @@
 {% block page_i18n %}
   <script src="{% static 'js/i18n/pages/profile.js' %}" defer></script>
 {% endblock %}
-

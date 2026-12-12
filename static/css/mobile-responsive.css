@@ -35,23 +35,36 @@
     word-break: break-word;
   }
 
-  /* Language toggle + sign-out in collapsed nav: stack vertically */
-  .navbar-nav .nav-language-item,
-  .navbar-nav > .nav-item:last-child {
-    margin-top: 0.5rem;
+  /* Language toggle + auth action (Sign out / Start Scan): one tidy row.
+     A top border separates the actions from the nav links above, and both
+     controls share the same height so the row looks deliberate. */
+  .navbar-nav .nav-auth-actions {
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 0.75rem;
+    margin-inline: 0;
+    padding-top: 0.75rem;
+    padding-inline: 0.25rem;
+    border-top: 1px solid var(--border);
+    justify-content: space-between;
   }
-
-  /* Sign out: match the EN/বাংলা toggle buttons (.lang-toggle-btn) so both
-     rows share the same height, padding, font size and corner radius.
-     Red outline/text from .app-btn-outline-danger are preserved. */
-  .navbar-nav .app-btn-outline-danger {
+  /* Sign out: fills the remaining width of the row, height matched to the
+     EN/বাংলা toggle buttons. Red outline/text from .app-btn-outline-danger
+     are preserved. */
+  .navbar-nav .nav-auth-actions .app-btn-outline-danger {
     display: inline-flex;
+    flex: 1 1 auto;
     align-items: center;
     justify-content: center;
     min-height: 1.9rem;
-    padding: 0.25rem 0.55rem;
+    padding: 0.25rem 0.85rem;
     font-size: 0.75rem;
     border-radius: var(--bs-btn-border-radius, 0.25rem);
+    white-space: nowrap;
+  }
+  /* Logged-out: the full-width Start Scan button wraps onto its own line. */
+  .navbar-nav .nav-auth-actions .app-btn-primary {
+    flex: 1 1 100%;
   }
 
   /* Containers: remove negative margins that cause horizontal scroll */

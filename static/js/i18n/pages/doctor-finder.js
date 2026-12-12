@@ -25,8 +25,10 @@
     "docs.confirm_specialty": "চর্মরোগ সেবা থাকার বিষয়টি ফোনে নিশ্চিত করুন।",
     // docs.dermatologist_only
     "docs.dermatologist_only": "শুধুমাত্র চর্মরোগ বিশেষজ্ঞ",
-    // docs.disclaimer
-    "docs.disclaimer": "<strong>গুরুত্বপূর্ণ:</strong> কোনো হাসপাতাল তালিকাভুক্ত থাকলেই তাতে চর্মরোগ সেবা আছে বলে নিশ্চিত নয়। ফোন নম্বর ও ঠিকানা OpenStreetMap থেকে আসে, পুরোনো হতে পারে — নিশ্চিত হতে আগে ফোন করুন।",
+    // docs.disclaimer (plain text only — translations are set via textContent)
+    "docs.disclaimer": "কোনো হাসপাতাল তালিকাভুক্ত থাকলেই তাতে চর্মরোগ সেবা আছে বলে নিশ্চিত নয়। ফোন নম্বর ও ঠিকানা OpenStreetMap থেকে আসে, পুরোনো হতে পারে — নিশ্চিত হতে আগে ফোন করুন।",
+    // docs.disclaimer_label (bold part, its own element)
+    "docs.disclaimer_label": "গুরুত্বপূর্ণ:",
     // docs.distance_unknown
     "docs.distance_unknown": "দূরত্ব জানা নেই",
     // docs.error_generic

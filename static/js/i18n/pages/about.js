@@ -37,10 +37,14 @@
     "about.info_institution": "প্রতিষ্ঠান",
     // about.info_maintainer
     "about.info_maintainer": "মেইনটেইনার",
+    // about.info_manager
+    "about.info_manager": "ম্যানেজার",
     // about.info_name
     "about.info_name": "প্রোজেক্ট",
     // about.info_session
     "about.info_session": "একাডেমিক সেশন",
+    // about.info_support
+    "about.info_support": "সাপোর্ট",
     // about.info_type
     "about.info_type": "ধরন",
     // about.info_type_value

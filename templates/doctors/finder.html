@@ -137,10 +137,13 @@
           </div>
         </div>
 
-        <div class="medical-disclaimer mt-3" data-i18n="docs.disclaimer">
-          <strong>Important:</strong> a hospital listing does not confirm
+        <!-- i18n note: translations are applied via textContent (plain text),
+             so the <strong> label and the body text are separate elements. -->
+        <div class="medical-disclaimer mt-3">
+          <strong data-i18n="docs.disclaimer_label">Important:</strong>
+          <span data-i18n="docs.disclaimer"> a hospital listing does not confirm
           dermatology services. Phone numbers and addresses come from
-          OpenStreetMap and may be outdated — always call ahead to confirm.
+          OpenStreetMap and may be outdated — always call ahead to confirm.</span>
         </div>
       </div>
     </div>

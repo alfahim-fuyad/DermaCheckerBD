@@ -21,8 +21,10 @@
     "sc.bullet_3": "একটি কোসাইন সিমিলারিটি স্কোর।",
     // sc.bullet_4
     "sc.bullet_4": "একটি স্পষ্ট নোটিশ যে ভিজ্যুয়াল সাদৃশ্য মানে একই রোগনির্ণয় নয়।",
-    // sc.disclaimer
-    "sc.disclaimer": "এগুলো এক্সপ্লোরেশনের জন্য দেখানো ডেটাসেট ছবি। <strong>ভিজ্যুয়াল সাদৃশ্য মানে আপনার দাগের রোগনির্ণয় একই—তা নয়।</strong>",
+    // sc.disclaimer (plain text only — translations are set via textContent)
+    "sc.disclaimer": "এগুলো এক্সপ্লোরেশনের জন্য দেখানো ডেটাসেট ছবি।",
+    // sc.disclaimer_warning (bold part, its own element)
+    "sc.disclaimer_warning": "ভিজ্যুয়াল সাদৃশ্য মানে আপনার দাগের রোগনির্ণয় একই—তা নয়।",
     // sc.experimental
     "sc.experimental": "পরীক্ষামূলক",
     // sc.find
@@ -35,8 +37,10 @@
     "sc.ref_id": "রেফারেন্স আইডি",
     // sc.similarity
     "sc.similarity": "সাদৃশ্য",
-    // sc.subtitle
-    "sc.subtitle": "ডেটাসেটের ভিজ্যুয়ালি সম রেফারেন্স ছবি। <strong>সাদৃশ্য কোনো রোগনির্ণয় নয়।</strong>",
+    // sc.subtitle (plain text only — translations are set via textContent)
+    "sc.subtitle": "ডেটাসেটের ভিজ্যুয়ালি সম রেফারেন্স ছবি।",
+    // sc.subtitle_warning (bold part, its own element)
+    "sc.subtitle_warning": "সাদৃশ্য কোনো রোগনির্ণয় নয়।",
     // sc.title
     "sc.title": "সিমিলার কেস এক্সপ্লোরার",
     // sc.top_results

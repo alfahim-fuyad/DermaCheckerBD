@@ -101,6 +101,10 @@
 }
 
 .app-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
   background: var(--secondary-soft);
   color: var(--secondary);
   border: 1px solid transparent;
@@ -116,6 +120,10 @@
 }
 
 .app-btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
   background: transparent;
   color: var(--primary);
   border: 1.5px solid var(--primary);
@@ -759,9 +767,12 @@
   }
 }
 
-.nav-language-item {
+/* Language toggle + auth action (Sign out / Start Scan) share one row so
+   they stay aligned both on desktop and in the collapsed mobile menu. */
+.nav-auth-actions {
   display: flex;
   align-items: center;
+  gap: 0.55rem;
   margin-inline: 0.35rem;
 }
 .lang-toggle-btn {
@@ -778,13 +789,6 @@
   background: var(--primary);
   color: white;
   border-color: var(--primary);
-}
-@media (max-width: 991.98px) {
-  .nav-language-item {
-    justify-content: flex-start;
-    margin: 0.35rem 0;
-    padding-inline: 0.85rem;
-  }
 }
 
 @media print {
